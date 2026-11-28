@@ -328,7 +328,7 @@ const PATHS = { tasks:'tasks', venues:'venues', hotels:'hotels', prospects:'pros
  emailLog:'progressWatch/emailLog', pw:'progressWatch', lines:'costMatrix/lines', days:'costMatrix/days', rates:'budget/costLines', budget:'budget',
  plan:'plan', sportsPlan:'sportsPlan', slotRegions:'slotRegions', headcount:'headcount', teamModel:'teamModel/sports', supportRules:'headcountModel/supportRules',
  scope:'scope', loops:'loops', flights:'flights', jk:'jamatkhanas', transportation:'transportation', transportModel:'transportModel', drivers:'drivers',
- food:'food', intake:'intake', rnr:'rnr', vendors:'vendors', docs:'docs', driveIndex:'settings/driveIndex', decks:'settings/decks', arrivals:'arrivals', scenarios:'settings/scenarios', publicRef:'public/venueRef/venues' };
+ food:'food', intake:'intake', rnr:'rnr', vendors:'vendors', docs:'docs', driveIndex:'settings/driveIndex', decks:'settings/decks', arrivals:'arrivals', scenarios:'settings/scenarios', publicRef:'public/venueRef/venues', venueHours:'venueHours' };
 const S = { m2m:{}, loaded:new Set(), user:null, perms:null, gUser:null, anon:false, anonTried:false, privDob:{}, privFood:{} };
 Object.keys(PATHS).forEach(k => S[k] = {});
 window._tasksData = S.tasks; window._venuesData = S.venues;
@@ -992,7 +992,9 @@ RENDER.venues = () => {
   return '<div class="vc" data-venue="' + esc(v._id) + '"><h3>' + esc(v.name) + '</h3><div class="kv">' + esc(vSports(v).join(', ') || v.type || '') + '</div><div><span class="pill ' + vCls(vStage(v)) + '">' + esc(v.status || '—') + '</span></div>'
    + (v.hoursWeekday || v.hoursWeekend ? '<div class="kv"><b>Hours</b> ' + esc(noMoney([v.hoursWeekday, v.hoursWeekend].filter(Boolean).join(' · '))) + '</div>' : '') + (v.siteLead ? '<div class="kv"><b>Site lead</b> ' + esc(v.siteLead) + '</div>' : '')
    + (p && p.athletes ? '<div class="ppl"><b>' + nf(p.athletes) + '</b> athletes · <b>' + nf(p.onSite) + '</b> on site</div>' : '') + '</div>'; }).join('') + '</div></div>').join('');
+ h += hoursMatrixHTML();
  $('#view').innerHTML = h || '<div class="empty">No venues match.</div>';
+ hoursMatrixBind();
 };
 const VFIELDS = [['status','Status','sel',['Confirmed','Reserved','Contract Review','In Works','In Conversation','Identified','Backup','Declined','Not Available','Not Selected','Dropped']],['pipelineStatus','Where it stands'],['siteLead','Site lead','sel',[]],['sports','Sports'],['hoursWeekday','Hours (Thu–Fri)'],['hoursWeekend','Hours (Sat–Sun)'],['datesAvailable','Our window','ta'],['datesReady','Access and setup','ta'],
  ['capacity','Capacity'],['fieldCount','Fields or courts'],['indoorOutdoor','Indoor or outdoor','sel',['Indoor','Outdoor','Both']],['lights','Lights'],['address','Address'],['cluster','Area'],['primaryContact','Contact'],['primaryEmail','Contact email'],['primaryPhone','Contact phone'],['foodPolicy','Food policy','ta'],['notes','Notes','ta']];
@@ -1064,6 +1066,64 @@ const DAYS = [['thu','Thu 25'],['fri','Fri 26'],['sat','Sat 27'],['sun','Sun 28'
 const hrs = (s, e) => { if (!s || !e) return 0; const p = x => { const [h,m] = String(x).split(':').map(Number); return h + (m || 0) / 60; }; return Math.max(0, p(e) - p(s)); };
 const cmVal = (l, d) => scDay(l._id, d) || (((S.days || {})[l._id] || {})[d]) || ((l.days || {})[d]) || { c:0, s:'', e:'' };
 const CMLines = () => scLines(ents(S.lines).map(([k,l]) => Object.assign({ _id:k }, l))).sort((a,b) => (a.order || 99) - (b.order || 99));
+/* ══════════ HOURS MATRIX (fix 11): one source of truth for venue hours ══════════
+   Two hour types per venue per game day (Thu 25 – Sun 28 Mar 2027):
+   - contract hours: the true open/close the venue is booked for. Stored in
+     `venueHours/<venue key>/<day>` as {contractOpen, contractClose,
+     playHoursOverride, src, updatedAt, updatedBy}. The Budget venue cost
+     grid prices off these hours (gridVal / lineCostM); the Venues category
+     total still sums venue rental fees and is untouched.
+   - play hours: the span during which games are actually played. DERIVED
+     from the venue's courts-and-hours lines via cmVal (the hub's own
+     per-line per-day hours accessor) — latest end minus earliest start
+     across the site's lines that day. The sports-plan slot sheet has NO day
+     or time fields (rows are sport/event/division/age/venue/slots/cap/notes
+     only), so play hours cannot be derived from it; the lines are the
+     hub's only per-venue per-day play-time source. A manual
+     playHoursOverride wins when set.
+   Prefill (display only — nothing is written until someone saves): a
+   venue/day with lines shows the lines' window, marked "from courts &
+   hours"; without lines it shows the scenario defaults (08:00 open; Fri
+   17:00, otherwise 19:30 daylight close), marked "default". Lit venues
+   need their close corrected to the lights end (23:30) by the team. */
+const vhSiteKey = site => { const k = key(site); if (!k) return ''; const all = ents(S.venues);
+ let hit = all.find(([id, v]) => v && key(v.name) === k); if (hit) return hit[0];
+ hit = all.find(([id, v]) => v && v.name && (key(v.name).indexOf(k) === 0 || k.indexOf(key(v.name)) === 0)); if (hit) return hit[0];
+ hit = all.find(([id, v]) => v && v.name && (key(v.name).indexOf(k) >= 0 || k.indexOf(key(v.name)) >= 0)); return hit ? hit[0] : ''; };
+const vhEntry = (vk, d) => ((S.venueHours || {})[vk] || {})[d] || null;
+const vhHM = h => { const H = Math.floor(h), M = Math.round((h - H) * 60); return String(H).padStart(2, '0') + ':' + String(M).padStart(2, '0'); };
+const vhLinesWindow = (vk, d) => { const v = (S.venues || {})[vk]; if (!v || !v.name) return null; const nk = key(v.name); let s0 = null, e0 = null;
+ CMLines().forEach(l => { const sk = key(l.site || ''); if (!sk || !(nk === sk || nk.indexOf(sk) === 0 || sk.indexOf(nk) === 0)) return; const x = cmVal(l, d); if (!num(x.c) || !x.s || !x.e) return; const s = hh(x.s), e = hh(x.e); if (s0 === null || s < s0) s0 = s; if (e0 === null || e > e0) e0 = e; });
+ return s0 === null ? null : { s:vhHM(s0), e:vhHM(e0) }; };
+const vhPlayHours = (vk, d) => { const w = vhLinesWindow(vk, d); return w ? hrs(w.s, w.e) : null; };
+const vhDefault = (vk, d) => { const w = vhLinesWindow(vk, d); if (w) return { open:w.s, close:w.e, src:'lines' }; const F = scFmt(); return { open:F.start || '08:00', close:d === 'fri' ? (F.fridayEnd || '17:00') : (F.daylightEnd || '19:30'), src:'default' }; };
+const vhContract = (vk, d) => { const e = vhEntry(vk, d); if (e && e.contractOpen && e.contractClose) return { open:e.contractOpen, close:e.contractClose, src:'entered', stored:true }; const df = vhDefault(vk, d); return { open:df.open, close:df.close, src:df.src, stored:false }; };
+const vhEffPlay = (vk, d) => { const e = vhEntry(vk, d), ov = e && e.playHoursOverride !== undefined && e.playHoursOverride !== null && e.playHoursOverride !== '' ? num(e.playHoursOverride) : null; if (ov !== null) return { h:ov, src:'override' }; const der = vhPlayHours(vk, d); return der === null ? { h:null, src:'none' } : { h:der, src:'derived' }; };
+const vhFmtH = h => h === null || h === undefined ? '—' : String(Math.round(num(h) * 100) / 100);
+const gridVal = (l, d) => { const base = cmVal(l, d), vk = vhSiteKey(l.site), e = vk ? vhEntry(vk, d) : null; if (!e || !e.contractOpen || !e.contractClose) return Object.assign({}, base, { fromMatrix:false }); return { c:base.c, s:e.contractOpen, e:e.contractClose, fromMatrix:true }; };
+function lineCostM(l, rate){ if (!rate) return null; let tot = 0, any = false;
+ DAYS.forEach(([d]) => { const x = gridVal(l, d), c = num(x.c), H = hrs(x.s, x.e); if (!c) return; any = true;
+  if (rate.model === 'courtHour') tot += c * H * num(rate.rate);
+  else if (rate.model === 'unitDay') { tot += c * num(rate.rate); if (rate.crewA || rate.crewB) { const p = s => { const [h,m] = String(s).split(':').map(Number); return h + (m || 0) / 60; }, cut = num(rate.cut) || 15.5, s0 = p(x.s), e0 = p(x.e);
+   tot += d === 'sun' ? H * num(rate.crewB) : Math.max(0, Math.min(e0, cut) - s0) * num(rate.crewA) + Math.max(0, e0 - Math.max(s0, cut)) * num(rate.crewB); } }
+  else if (rate.model === 'flatDay') tot += num(rate.rate); });
+ if (rate.model === 'package') return num(rate.rate); return (any ? tot : 0) + num(rate.fixed); }
+const vhMissing = l => { const vk = vhSiteKey(l.site); return DAYS.some(([d]) => { if (!num(cmVal(l, d).c)) return false; const e = vk ? vhEntry(vk, d) : null; return !(e && e.contractOpen && e.contractClose); }); };
+function hoursMatrixHTML(){ const ed = canEdit(), vs = ents(S.venues).filter(([k, v]) => v && !v.archived && v.name).map(([k, v]) => Object.assign({ _id:k }, v)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+ const rows = vs.map(v => { const vk = v._id || ''; const p = venuePeople(v.name);
+  return '<tr class="tot"><td colspan="6">' + esc(v.name) + (p && p.athletes ? ' · ' + nf(p.athletes) + ' athletes' : '') + '</td></tr>' + DAYS.map(([d, lab]) => { const ct = vhContract(vk, d), pl = vhEffPlay(vk, d), ch = hrs(ct.open, ct.close), gap = pl.h === null ? null : ch - pl.h;
+  const tag = ct.stored ? '' : (ct.src === 'lines' ? ' <small>from courts &amp; hours</small>' : ' <small>default</small>');
+  const openCell = ed ? '<input type="time" data-vh="' + esc(vk) + '|' + d + '|open" value="' + esc(ct.open) + '">' : esc(t12(ct.open));
+  const closeCell = ed ? '<input type="time" data-vh="' + esc(vk) + '|' + d + '|close" value="' + esc(ct.close) + '">' : esc(t12(ct.close));
+  const playCell = (pl.h === null ? '—' : vhFmtH(pl.h) + (pl.src === 'override' ? ' <small>override</small>' : ' <small>derived</small>')) + (ed ? ' <input type="number" step="0.25" min="0" style="width:72px" data-vh="' + esc(vk) + '|' + d + '|play" placeholder="override" value="' + (pl.src === 'override' ? vhFmtH(pl.h) : '') + '">' : '');
+  return '<tr><td>' + esc(lab) + tag + '</td><td>' + openCell + '</td><td>' + closeCell + '</td><td class="n">' + vhFmtH(ch) + '</td><td class="n">' + playCell + '</td><td class="n">' + (gap === null ? '—' : vhFmtH(gap)) + '</td></tr>'; }).join(''); }).join('');
+ return '<div class="card"><h2>Hours matrix — contracted vs play</h2><p class="hint">One source of truth for venue hours. Contract open/close are the true open and close hours the venue is booked for — the contract hours. Play hours are derived from the courts-and-hours lines; type a number to override them for that day. Gap is contracted minus play. ' + (ed ? 'Change a time and it saves; values marked default or from courts &amp; hours are suggestions until you save them.' : 'Hours only — no money here.') + ' Same layout as the Venue Needs Matrix (0_Contract tab in the Sheet); the Sheet stays the team’s collection tool, this matrix is what the Budget grid reads.</p><div class="tw"><table><thead><tr><th>Day</th><th>Contract open</th><th>Contract close</th><th class="n">Contracted h</th><th class="n">Play h</th><th class="n">Gap</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>'; }
+function hoursMatrixBind(){ if (!canEdit()) return; $$('#view [data-vh]').forEach(el => el.addEventListener('change', async () => { const [vk, d, f] = el.dataset.vh.split('|'), v = (S.venues || {})[vk] || {}, name = v.name || vk;
+ if (f === 'play') { const raw = String(el.value || '').trim(), ov = raw === '' ? null : num(raw); if (ov !== null && !(ov >= 0)) { toast('Enter 0 or more hours.'); el.value = ''; return; } if (await save('venueHours/' + vk + '/' + d, { playHoursOverride:ov, updatedAt:Date.now(), updatedBy:me() }, 'venue', name, 'Hours matrix: ' + name + ' ' + d + ' play hours override ' + (ov === null ? 'cleared' : ov + 'h'))) route(true); return; }
+ const oEl = document.querySelector('[data-vh="' + vk + '|' + d + '|open"]'), cEl = document.querySelector('[data-vh="' + vk + '|' + d + '|close"]'), o = oEl ? oEl.value : '', c = cEl ? cEl.value : '';
+ if (!o || !c) { toast('Set both an open and a close time.'); return; }
+ if (await save('venueHours/' + vk + '/' + d, { contractOpen:o, contractClose:c, src:'entered', updatedAt:Date.now(), updatedBy:me() }, 'venue', name, 'Hours matrix: ' + name + ' ' + d + ' contract ' + o + ' to ' + c)) route(true); })); }
+
 const CCFG = { placeholder:'Search lines', def:{ sort:'order', group:'site' }, text:l => [l.site, l.label, l.sport].join(' '),
  facets:[ { k:'site', label:'Site', get:l => l.site || '' }, { k:'sport', label:'Sport', get:l => l.sport || '' }, { k:'locked', label:'Contract', get:l => l.locked ? 'Locked to contract' : 'Editable' } ],
  sorts:[ { k:'order', label:'Default', get:l => num(l.order) || 99 }, { k:'hours', label:'Unit-hours', get:l => -DAYS.reduce((a,[d]) => { const x = cmVal(l, d); return a + hrs(x.s, x.e) * num(x.c); }, 0) } ],
@@ -1175,7 +1235,7 @@ const KINDS = { rentals:{ label:'Rentals', status:['Requested','Sourcing','Quote
  signage:{ label:'Signage', status:['Requested','Design','Approved','Printed','Installed','Cancelled'],
   fields:[['signType','Sign type','select:Directional / wayfinding|Venue ID / entrance|Court or field ID|Banner|Step-and-repeat|Registration / info desk|Sponsor|Safety / rules|Other',1],['size','Size','text',1],['qty','Qty','number',1],['venue','Venue','venue',1],['spot','Where at the venue','text',1],['wording','Wording','ta',1],['artworkDue','Artwork due','date',0],['vertical','Vertical','vertical',1],['requestedBy','Requested by','text',1],['notes','Notes','ta',0]] } };
 const IDAYS = [['wed','Wed 24'],['thu','Thu 25'],['fri','Fri 26'],['sat','Sat 27'],['sun','Sun 28'],['mon','Mon 29']];
-const VERTS = ['Core Team','Venues','Food & Beverage','Hotels & Accommodations','Transportation','Site Management','Equipment & Signage','Command Center','Medical','Other'];
+const VERTS = ['Core Team','Leadership','Venues','Food & Beverage','Hotels & Accommodations','Transportation','Site Management','Equipment & Signage','Command Center','Medical','Other'];
 const dayList = r => (Array.isArray(r.days) ? r.days : Object.keys(r.days || {}).filter(k => r.days[k])).map(d => (IDAYS.find(x => x[0] === d) || [d, d])[1]);
 RENDER.intake = () => { fstate('intake', { view:'rentals' }); const kind = KINDS[FS.intake.view] ? FS.intake.view : 'rentals', K = KINDS[kind];
  const rows = ents((S.intake || {})[kind]).map(([k,r]) => Object.assign({ _id:k }, r)), title = r => r.item || r.signType || '(untitled)';
@@ -1227,13 +1287,13 @@ RENDER.budget = () => { $('#topR').innerHTML = lockBtn();
  const venAuto = liveV.reduce((a,x) => a + x.amount, 0);
  const amt = (k, c) => k === 'food' && c.mode === 'auto' ? fc.total : (k === 'venues' && c.mode === 'auto') ? venAuto : num(c.amount);
  const inc = cats.filter(([k,c]) => c.mode !== 'excluded'), total = inc.reduce((a,[k,c]) => a + amt(k, c), 0);
- const lines = CMLines(), rates = scRates(), vrows = lines.map(l => ({ l, r:rates[l._id], cost:lineCost(l, rates[l._id]) })), vtot = vrows.reduce((a,x) => a + num(x.cost), 0);
+ const lines = CMLines(), rates = scRates(), vrows = lines.map(l => ({ l, r:rates[l._id], cost:lineCostM(l, rates[l._id]) })), vtot = vrows.reduce((a,x) => a + num(x.cost), 0);
  let h = scNote() + '<div class="kpis"><div class="kpi"><span>Budget total</span><b>' + money(total) + '</b><small>' + inc.length + ' categories in budget' + (scope === 'all' ? '' : ' · ' + esc(scope) + ' only') + '</small></div>' + (showGrid ? '<div class="kpi"><span>Venue cost grid</span><b>' + money(vtot) + '</b><small>from courts and hours</small></div>' : '') + (showFood ? '<div class="kpi"><span>Food</span><b>' + money(fc.total) + '</b><small>' + (fc.plan != null ? 'from the venue food plan' : 'live from the food grid' + (fc.scen && fc.scen.cost ? ' + ' + money(fc.scen.cost) + ' early cricket days' : '')) + '</small></div>' : '') + '<div class="kpi"><span>Per athlete</span><b>' + money(total / Math.max(1, engine().total.athletes)) + '</b><small>' + nf(engine().total.athletes) + ' athletes</small></div></div>';
  h += '<div class="card"><h2>Categories</h2><div class="tw"><table><thead><tr><th>Category</th><th>How it is set</th><th class="n">Amount</th><th>Basis</th></tr></thead><tbody>' + cats.map(([k,c]) => '<tr' + (canEdit() && c.mode === 'manual' ? ' class="cl" data-open="bcat|' + esc(k) + '"' : '') + '><td><b>' + esc(c.label || k) + '</b>' + (c.placeholder ? ' <span class="pill warn">Placeholder</span>' : '') + '</td><td>' + esc(c.mode || '') + '</td><td class="n">' + (c.mode === 'excluded' ? '<small>not in budget</small>' : money(amt(k, c))) + '</td><td class="sm">' + esc(c.basis || '') + '</td></tr>').join('') + '<tr class="tot"><td colspan="2">Total</td><td class="n">' + money(total) + '</td><td></td></tr></tbody></table></div>' + (B.methodology ? '<p class="hint" style="margin-top:8px">' + esc(B.methodology) + '</p>' : '') + '</div>';
  const sites = {}; vrows.forEach(x => (sites[x.l.site] = sites[x.l.site] || []).push(x));
- if (showGrid) h += '<div class="card"><h2>Venue cost grid</h2><p class="hint">Cost per line from the courts and hours set on Courts and hours. Locked lines follow the signed contract.</p><div class="tw"><table><thead><tr><th>Line</th><th>Rate</th><th class="n">Unit-hours</th><th class="n">Cost</th><th class="n">Per athlete</th></tr></thead><tbody>'
+ if (showGrid) h += '<div class="card"><h2>Venue cost grid</h2><p class="hint">Cost per line from the courts and hours set on Courts and hours. Contract hours come from the Hours matrix on Venues when entered — a line marked "hours not yet in the matrix" still prices off its line hours. Locked lines follow the signed contract.</p><div class="tw"><table><thead><tr><th>Line</th><th>Rate</th><th class="n">Unit-hours</th><th class="n">Cost</th><th class="n">Per athlete</th></tr></thead><tbody>'
   + Object.entries(sites).map(([s, xs]) => { const p = venuePeople(s), st = xs.reduce((a,x) => a + num(x.cost), 0); return '<tr class="tot"><td colspan="3">' + esc(s) + (p ? ' · ' + nf(p.athletes) + ' athletes' : '') + '</td><td class="n">' + money(st) + '</td><td class="n">' + (p && p.athletes ? money(st / p.athletes) : '') + '</td></tr>'
-   + xs.map(x => { const uh = DAYS.reduce((a,[d]) => { const v = cmVal(x.l, d); return a + hrs(v.s, v.e) * num(v.c); }, 0); return '<tr><td>' + esc(x.l.label || x.l._id) + '</td><td class="sm">' + (x.r ? esc(x.r.model) + ' ' + money(x.r.rate) + (x.r.fixed ? ' + ' + money(x.r.fixed) + ' ' + esc(x.r.fixedLabel || '') : '') + (x.r.crewA ? ' + crew ' + money(x.r.crewA) + '/' + money(x.r.crewB) + ' per hour' : '') : 'No rate on file') + '</td><td class="n">' + Math.round(uh) + '</td><td class="n">' + (x.cost == null ? 'N/A' : money(x.cost)) + '</td><td></td></tr>'; }).join(''); }).join('')
+   + xs.map(x => { const uh = DAYS.reduce((a,[d]) => { const v = gridVal(x.l, d); return a + hrs(v.s, v.e) * num(v.c); }, 0); return '<tr><td>' + esc(x.l.label || x.l._id) + (vhMissing(x.l) ? '<br><small>hours not yet in the matrix</small>' : '') + '</td><td class="sm">' + (x.r ? esc(x.r.model) + ' ' + money(x.r.rate) + (x.r.fixed ? ' + ' + money(x.r.fixed) + ' ' + esc(x.r.fixedLabel || '') : '') + (x.r.crewA ? ' + crew ' + money(x.r.crewA) + '/' + money(x.r.crewB) + ' per hour' : '') : 'No rate on file') + '</td><td class="n">' + Math.round(uh) + '</td><td class="n">' + (x.cost == null ? 'N/A' : money(x.cost)) + '</td><td></td></tr>'; }).join(''); }).join('')
   + '<tr class="tot"><td colspan="3">All venues</td><td class="n">' + money(vtot) + '</td><td class="n">' + money(vtot / Math.max(1, engine().total.athletes)) + '</td></tr></tbody></table></div></div>';
  const vend = ents(S.vendors);
  if (scope === 'all' && vend.length) h += '<div class="card"><h2>Vendors</h2><div class="tw"><table><thead><tr><th>Vendor</th><th>Category</th><th>Contract</th><th class="n">Cost</th><th class="n">Invoiced</th><th class="n">Paid</th><th>Terms</th><th>Contact</th></tr></thead><tbody>' + vend.map(([k,v]) => '<tr><td><b>' + esc(v.name) + '</b></td><td>' + esc(v.category || '') + '</td><td>' + esc(v.contractStatus || '') + '</td><td class="n">' + esc(v.cost || '') + '</td><td class="n">' + esc(v.invoiced || '') + '</td><td class="n">' + esc(v.paid || '') + '</td><td class="sm">' + esc(v.paymentTerms || '') + '</td><td class="sm">' + esc([v.pocName, v.pocEmail].filter(Boolean).join(' · ')) + '</td></tr>').join('') + '</tbody></table></div></div>';
@@ -1293,7 +1353,7 @@ const inviteMailto = p => { const hub = location.origin + location.pathname;
  const subject = "You're in the NAIG 2027 Logistics Hub";
  const body = 'Hi ' + (p.name || '') + ',\n\nYou\'ve been added to the NAIG 2027 Logistics Hub.\n\nYour role: ' + (p.role || '') + '\nYour responsibilities: ' + (p.resp || '') + '\n\nOpen the hub here: ' + hub + '\nSign in with this email address.\n\n— ' + (me() || 'NAIG 2027');
  return 'mailto:' + encodeURIComponent(p.email || '') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body); };
-OPEN.newperson = (pre, onAdded) => { const all = PList().filter(p => !isTbdP(p) && !outsideLogistics(p)), verts = [...new Set(all.map(x => x.vertical).filter(Boolean).concat(['Procurement']))].sort(), rts = [...new Set(['lead','deputy','pmo','member'].concat(all.map(x => x.roleType).filter(Boolean)))];
+OPEN.newperson = (pre, onAdded) => { const all = PList().filter(p => !isTbdP(p) && !outsideLogistics(p)), verts = [...new Set(all.map(x => x.vertical).filter(Boolean).concat(['Leadership','Procurement']))].sort(), rts = [...new Set(['lead','deputy','pmo','member'].concat(all.map(x => x.roleType).filter(Boolean)))];
  openDrawer('Add a person or role', '<p class="hint">' + (pre ? 'Adding from an access request — fill in their R&R, then send them the invite.' : 'R&R first: name, role, vertical, role type and responsibilities are all required before someone is added. They get their access from this — and an invite email with the hub link.') + '</p>' + recForm(pre || {}, [['name','Name'],['role','Role (for example: Procurement Lead)'],['resp','Responsibilities (R&R)','ta'],['vertical','Vertical','sel',verts],['roleType','Role type','sel',rts],['email','Email (Google sign-in)'],['phone','Phone'],...(canSeeDob() ? [['dob','Date of birth','dob']] : []),['city','City'],['region','Region'],['notes','Notes','ta']], false)
   + '<label class="l">Reports to</label><select id="pRep"><option value="">— nobody —</option>' + all.sort((a,b) => String(a.name).localeCompare(b.name)).map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + (x.role ? ' · ' + esc(x.role) : '') + '</option>').join('') + '</select>', '<button class="btn pri" id="pAdd" type="button">Add</button>');
  $('#pAdd').onclick = async () => { const { patch } = readForm({}), name = String(patch.name || '').trim(), role = String(patch.role || '').trim();
@@ -1623,7 +1683,7 @@ function scCricket(s, F){ const gap = num(F.gapMin) / 60, so = num(F.openHours) 
  else { r.need = No * so + Nw * sw; r.fits = r.need <= A + 1e-9; r.spare = A - r.need; r.stadRule = !F.stadiumPerTeam; r.noStadium = true; }
  return r; }
 function scEval(k){ const prev = SC_FORCE; SC_FORCE = k; scApplyDays(); ENG.dirty = true;
- const lines = CMLines(), rates = scRates(), vtot = lines.reduce((a,l) => a + num(lineCost(l, rates[l._id])), 0), noRate = lines.filter(l => !rates[l._id]).map(l => l.label || l._id), fc = foodCalc(), E = engine();
+ const lines = CMLines(), rates = scRates(), vtot = lines.reduce((a,l) => a + num(lineCostM(l, rates[l._id])), 0), noRate = lines.filter(l => !rates[l._id]).map(l => l.label || l._id), fc = foodCalc(), E = engine();
  const sites = [...new Set(lines.map(l => l.site))], out = { vtot, noRate, food:fc.total, scenFood:fc.scen, sites, athletes:E.total.athletes, onSite:E.total.onSite, hotels:E.hotels };
  SC_FORCE = prev; scApplyDays(); ENG.dirty = true; return out; }
 RENDER.scen = () => { const defs = ents(SCN().defs).sort((a,b) => num(a[1].order) - num(b[1].order)), k = scKey(), act = SCN().active || 's1', F = scFmt(), money2 = unlocked();
