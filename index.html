@@ -545,6 +545,14 @@ function foodCalc(){
  return { meals, days, cell, covered, grand, servings, on, byDay, byMeal, bags:{ count:bagCount, price, cost:bagCount * price }, scen:sf, plan:useP ? planT : null, total:(useP ? planT : grand + sf.cost) + bagCount * price };
 }
 
+/* Food total subtitle: name the basis the headline number actually uses.
+   When the venue plan feeds the Budget (useForBudget on) the number is
+   the plan total, not the grid total — the old subtitle named the grid
+   either way, which is how a $392,105 tile sat under a
+   "meals $481,030 + bags $8,826" label. When the grid feeds the Budget,
+   it keeps naming the grid. */
+const foodTotalSub = fc => (fc.plan != null ? 'plan ' + money(fc.plan) : 'meals ' + money(fc.grand)) + ' + bags ' + money(fc.bags.cost);
+
 /* ══════════ background jobs (were run by the classic hub; now here too) ══════════ */
 let jobBusy = false, lastPub = '', lastHot = '', lastMirror = '', lastFood = '';
 const stab = o => JSON.stringify(o, (k,v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a,x) => (a[x] = v[x], a), {}) : v);
@@ -831,7 +839,7 @@ RENDER.home = () => {
   + kpi('Milestones', msDone + ' / ' + msAll.length, Math.round(msDone / Math.max(1, msAll.length) * 100) + '% done', '', 'plan')
   + (bCalc ? kpi('Budget total', money(bCalc.total), money(bCalc.total / Math.max(1, t.athletes)) + ' per athlete · ' + bCalc.inc.length + ' categories' + (bCalc.scope === 'all' ? '' : ' · ' + esc(bCalc.scope) + ' only'), '', 'budget') : '')
   + kpi('Servings', nf(fc7.servings), fc7.on + ' meal slots on', '', 'food')
-  + (unlocked() ? kpi('Food total', money(fc7.total), 'meals ' + money(fc7.grand) + ' + bags ' + money(fc7.bags.cost), '', 'food') : '')
+  + (unlocked() ? kpi('Food total', money(fc7.total), foodTotalSub(fc7), '', 'food') : '')
   + kpi('People', pAll.length, (PEOPLE_ALL ? 'everyone (TBD hidden)' : 'confirmed, in Logistics') + (pHidden ? ' · ' + pHidden + ' hidden: ' + [pHid.tbd && pHid.tbd + ' TBD', pHid.out && pHid.out + ' outside Logistics', pHid.unconf && pHid.unconf + ' not confirmed'].filter(Boolean).join(', ') : ''), '', 'people')
   + kpi('Verticals', new Set(pAll.map(p => p.vertical).filter(Boolean)).size, 'teams', '', 'people')
   + kpi('No email', pAll.filter(p => !p.email).length, 'cannot sign in yet', 'warn', 'people|email|No')
@@ -1217,7 +1225,7 @@ function anyHTML(o){ if (o == null || o === '') return ''; if (typeof o !== 'obj
 const foodGrid = () => { const F = S.food || {}, G = F.grid || {}, fc = foodCalc(), $on = unlocked(), ed = canEdit(), t = engine().total;
  $('#topR').innerHTML = lockBtn();
  let h = '<div class="kpis"><div class="kpi"><span>Servings</span><b>' + nf(fc.servings) + '</b><small>' + fc.on + ' meal slots on</small></div><div class="kpi"><span>Who eats</span><b>' + nf(t.onSite) + '</b><small>' + nf(t.athletes) + ' athletes · ' + nf(t.coaches) + ' coaches · ' + nf(t.chaperones) + ' chaperones · ' + nf(t.volunteers) + ' volunteers · ' + nf(t.staff) + ' staff</small></div>'
-  + '<div class="kpi"><span>Goodie bags</span><b>' + nf(fc.bags.count) + '</b><small>hotel guests' + ($on ? (ed ? ' × $ <input class="fpN" type="number" step="0.01" min="0" data-fgbagp value="' + esc(fc.bags.price) + '" style="width:60px;text-align:right">' : ' × ' + money(fc.bags.price)) : '') + '</small></div>' + ($on ? '<div class="kpi"><span>Food total</span><b>' + money(fc.total) + '</b><small>meals ' + money(fc.grand) + ' + bags ' + money(fc.bags.cost) + '</small></div>' : '') + '</div>';
+  + '<div class="kpi"><span>Goodie bags</span><b>' + nf(fc.bags.count) + '</b><small>hotel guests' + ($on ? (ed ? ' × $ <input class="fpN" type="number" step="0.01" min="0" data-fgbagp value="' + esc(fc.bags.price) + '" style="width:60px;text-align:right">' : ' × ' + money(fc.bags.price)) : '') + '</small></div>' + ($on ? '<div class="kpi"><span>Food total</span><b>' + money(fc.total) + '</b><small>' + foodTotalSub(fc) + '</small></div>' : '') + '</div>';
  if (!$on) h += pinHTML('Food costs are hidden');
  h += '<div class="card"><h2>What we serve, day by meal</h2><p class="hint">' + (ed ? 'Click a meal to switch it on or off. A, V and S choose who it covers: athletes (with their coaches and chaperones), volunteers, staff.' + ($on ? ' Type a price per person under a meal, or by the goodie bags, to change it.' : '') : 'Who each meal covers.') + '</p><div class="tw"><table class="fg"><thead><tr><th>Meal</th>' + fc.days.map(d => '<th>' + esc(d.label) + (d.note ? '<br><small style="text-transform:none;letter-spacing:0">' + esc(d.note) + '</small>' : '') + '</th>').join('') + ($on ? '<th class="n">Meal total</th>' : '') + '</tr></thead><tbody>'
   + fc.meals.map(m => '<tr><td><b>' + esc(m.label) + '</b>' + ($on ? (ed ? '<br><small>$ <input class="fpN" type="number" step="0.01" min="0" data-fgp="' + m.key + '" value="' + esc(m.price) + '"> per person</small>' : '<br><small>' + money(m.price) + ' per person</small>') : '') + '</td>' + fc.days.map(d => { const c = fc.cell(d.key, m.key), n = c.on ? fc.covered(c) : 0;
@@ -1742,9 +1750,20 @@ function foodPlanCalc(){
  const anyOn = mk => gridDays.some(d => (gcell(d.key, mk) || {}).on);
  const vendors = P.vendors || {}, venues = [];
  let servings = 0, total = 0, priced = 0, rowsOn = 0; const byVendor = {}, byVenue = {}, byDay = {};
+ /* Central Thursday dinner (user decision, Nov 29): Thursday dinner is
+    served centrally — opening ceremony / hotel hub — not at the venues.
+    The location is a stored setting (food/plan/centralDinner.location)
+    and stays settable until the ceremony venue is known; on/off lives
+    on the central row itself, exactly like every other row. */
+ const CD = (P.centralDinner || {}), centralLoc = String(CD.location || '').trim() || 'Central — Thursday dinner (venue to be confirmed)';
+ const CDV = (P.venues || {})['central-thu-dinner'] || {}, cdRow = (CDV.rows || {})['thu_dinner'] || {};
+ const thuD = gridDays.find(d => d.key === 'thu'), dinM = meals.find(m => m.key === 'dinner');
+ const centralOn = !!(thuD && dinM && (fpBlank(cdRow.on) ? ((gcell('thu', 'dinner') || {}).on) : cdRow.on));
  Object.entries(E.venue || {}).filter(([n, p]) => n && n !== 'TBD' && p && p.onSite > 0).sort((a,b) => b[1].onSite - a[1].onSite).forEach(([name, p]) => {
   const vk = key(name), V = (P.venues || {})[vk] || {}, PV = fpVenuePriv(vk), PR = PV.rows || {}, days = fpVenueDays(name, gridDays), rows = [];
-  days.forEach(d => meals.forEach(m => { const rk = d.key + '_' + m.key, R0 = (V.rows || {})[rk] || {}, gc = gcell(d.key, m.key);
+  days.forEach(d => meals.forEach(m => { const rk = d.key + '_' + m.key;
+   if (rk === 'thu_dinner' && centralOn) return; // Thursday dinner is served centrally — no venue serves it while the central line is on
+   const R0 = (V.rows || {})[rk] || {}, gc = gcell(d.key, m.key);
    const dflOn = d.extra ? anyOn(m.key) : !!(gc && gc.on), on = fpBlank(R0.on) ? dflOn : !!R0.on;
    const who = k => fpBlank(R0[k]) ? (gc ? gc[k] !== false : true) : !!R0[k];
    const A = who('athletes'), Vo = who('volunteers'), St = who('staff');
@@ -1757,6 +1776,31 @@ function foodPlanCalc(){
    rows.push({ rk, d, m, on, A, V:Vo, S:St, auto, count, over:!fpBlank(R0.count), vendor, menu, menuOwn:!fpBlank(R0.menu), price, pSrc, extra:num(RP.extra), cost, status:R0.status || 'Not started', notes:R0.notes || '' }); }));
   const fees = num(PV.fees); total += fees; byVenue[name] = rows.reduce((a,r) => a + r.cost, 0) + fees;
   venues.push({ name, vk, p, V, PV, days, rows, fees, cost:byVenue[name], servings:rows.reduce((a,r) => a + (r.on ? r.count : 0), 0) }); });
+ /* Central Thursday dinner row: one line for everyone on site (3,842 at
+    the grid dinner price), so the 328 unassigned (TBD) people are counted
+    for Thursday dinner automatically. While it is on, no venue carries a
+    Thursday-dinner row (skipped above), so nothing is double-counted;
+    turn the central row off and the venue rows come back with their
+    stored values. Counts follow the same who()/auto rule as venue rows,
+    and the price follows the same row > venue > grid precedence. */
+ if (centralOn) {
+  const t = E.total, who = k => fpBlank(cdRow[k]) ? true : !!cdRow[k],
+   A = who('athletes'), Vo = who('volunteers'), St = who('staff'),
+   auto = (A ? t.athletes + t.coaches + t.chaperones : 0) + (Vo ? t.volunteers : 0) + (St ? t.staff : 0),
+   count = fpBlank(cdRow.count) ? auto : num(cdRow.count),
+   PV = fpVenuePriv('central-thu-dinner'), PR = PV.rows || {}, RP = PR['thu_dinner'] || {},
+   pSrc = !fpBlank(RP.price) ? 'row' : !fpBlank(PV.price) ? 'venue' : 'grid',
+   price = pSrc === 'row' ? num(RP.price) : pSrc === 'venue' ? num(PV.price) : dinM.price,
+   cost = count * price + num(RP.extra),
+   vendor = cdRow.vendor || CDV.vendor || '',
+   menu = fpBlank(cdRow.menu) ? ((CDV.menu || {})['dinner'] || '') : cdRow.menu,
+   p = { athletes:t.athletes, coaches:t.coaches, chaperones:t.chaperones, volunteers:t.volunteers, staff:t.staff, onSite:t.onSite };
+  if (pSrc !== 'grid') priced++;
+  rowsOn++; servings += count; total += cost; byVendor[vendor || ''] = (byVendor[vendor || ''] || 0) + cost; byDay['thu'] = (byDay['thu'] || 0) + count;
+  const fees = num(PV.fees); total += fees; byVenue[centralLoc] = cost + fees;
+  venues.push({ name:centralLoc, vk:'central-thu-dinner', p, V:CDV, PV, days:[thuD], rows:[{ rk:'thu_dinner', d:thuD, m:dinM, on:true, A, V:Vo, S:St, auto, count, over:!fpBlank(cdRow.count), vendor, menu, menuOwn:!fpBlank(cdRow.menu), price, pSrc, extra:num(RP.extra), cost, status:cdRow.status || 'Not started', notes:cdRow.notes || '' }], fees, cost:cost + fees, servings:count });
+  venues.sort((a,b) => b.p.onSite - a.p.onSite);
+ }
  return { meals, gridDays, vendors, venues, servings, total, priced, rowsOn, byVendor, byVenue, byDay, use:!!P.useForBudget };
 }
 /* Food prices live under private/foodPrices/plan, mirroring the public
@@ -1782,7 +1826,7 @@ const fpVname = k => { const v = (FPD().vendors || {})[k]; return v ? (v.name ||
 function fpTabs(){ return '<div class="seg" style="margin:0 0 14px">' + [['venue','By venue'],['vendors','Vendors'],['summary','Summary and budget'],['grid','Whole-Games grid']].map(([k,l]) => '<button type="button" class="' + (FPV === k ? 'on' : '') + '" data-fpv="' + k + '">' + l + '</button>').join('') + '</div>'; }
 function fpKpis(fp, $on){ const fc = foodCalc(), t = engine().total;
  return '<div class="kpis"><div class="kpi"><span>Who eats</span><b>' + nf(t.onSite) + '</b><small>' + nf(t.athletes) + ' athletes · ' + nf(t.coaches) + ' coaches · ' + nf(t.chaperones) + ' chaperones · ' + nf(t.volunteers) + ' volunteers · ' + nf(t.staff) + ' staff</small></div>'
-  + '<div class="kpi"><span>Servings planned</span><b>' + nf(fp.servings) + '</b><small>' + fp.rowsOn + ' meals across ' + fp.venues.length + ' venues</small></div>'
+  + '<div class="kpi"><span>Servings planned</span><b>' + nf(fp.servings) + '</b><small>' + fp.rowsOn + ' meals across ' + fp.venues.filter(v => v.vk !== 'central-thu-dinner').length + ' venues' + (fp.venues.some(v => v.vk === 'central-thu-dinner') ? ' + central dinner' : '') + '</small></div>'
   + '<div class="kpi"><span>Vendors</span><b>' + Object.keys(fp.vendors).length + '</b><small>' + Object.keys(fp.byVendor).filter(Boolean).length + ' assigned to a meal</small></div>'
   + ($on ? '<div class="kpi"><span>Food plan total</span><b>' + money(fp.total + fc.bags.cost) + '</b><small>meals ' + money(fp.total) + ' + bags ' + money(fc.bags.cost) + (fp.use ? ' · feeds the Budget' : ' · Budget uses the grid') + '</small></div>' : '') + '</div>'; }
 
@@ -1794,6 +1838,7 @@ function fpVenueHTML(fp, $on, ed){
   const menuBox = fp.meals.map(m => '<div><label class="l">' + esc(m.label) + ' menu at this venue</label><textarea rows="2" data-fpvm="' + v.vk + '|' + m.key + '"' + dis + ' placeholder="e.g. halal chicken wrap, fruit, water">' + esc((V.menu || {})[m.key] || '') + '</textarea></div>').join('');
   const head = '<div class="fpHead"><div><label class="l">Main vendor</label>' + fpVendorSel(V.vendor || '', 'data-fpvf="' + v.vk + '|vendor"' + dis) + '</div>'
    + ($on ? '<div><label class="l">Price per person</label><input type="number" step="0.01" data-fpvf="' + v.vk + '|price" value="' + esc(fpBlank(v.PV.price) ? '' : v.PV.price) + '" placeholder="grid price"' + dis + '></div><div><label class="l">Venue fees (delivery, setup)</label><input type="number" step="0.01" data-fpvf="' + v.vk + '|fees" value="' + esc(fpBlank(v.PV.fees) ? '' : v.PV.fees) + '"' + dis + '></div>' : '')
+   + (v.vk === 'central-thu-dinner' ? '<div style="grid-column:1/-1"><label class="l">Location — set when the ceremony venue is known</label><input data-fpcl value="' + esc(v.name) + '"' + dis + ' placeholder="Central — ceremony / hotel hub"></div>' : '')
    + '<div style="grid-column:1/-1"><label class="l">Notes</label><input data-fpvf="' + v.vk + '|notes" value="' + esc(V.notes || '') + '"' + dis + ' placeholder="Kitchen access, power, where food is served"></div></div>';
   const rows = '<div class="tw"><table class="fpT"><thead><tr><th>Day</th><th>Meal</th><th>Serve</th><th class="n">Count</th><th>Who</th><th>Vendor</th><th>Menu</th>' + ($on ? '<th class="n">Per person</th><th class="n">Extra</th><th class="n">Total</th>' : '') + '<th>Status</th></tr></thead><tbody>'
    + v.rows.map(r => { const id = v.vk + '|' + r.rk;
@@ -1866,6 +1911,7 @@ function fpBind(fp){
   fpSave('venues/' + vk + '/rows/' + rk, { [f]:x }, 'Food plan: ' + vk + ' ' + rk + ' ' + f + ' changed'); }));
  $$('#view [data-fpw]').forEach(b => b.onclick = () => { const [vk, rk, f, v] = b.dataset.fpw.split('|'); fpSave('venues/' + vk + '/rows/' + rk, { [f]:v === '1' }, 'Food plan: ' + vk + ' ' + rk + ' ' + f + (v === '1' ? ' added' : ' removed')); });
  $$('#view [data-fpvf]').forEach(el => el.addEventListener('change', () => { const [vk, f] = el.dataset.fpvf.split('|'); fpSave('venues/' + vk, { [f]:val(el) === '' ? null : val(el) }, 'Food plan: ' + vk + ' ' + f + ' changed'); }));
+ $$('#view [data-fpcl]').forEach(el => el.addEventListener('change', () => { const v = el.value.trim(); fpSave('centralDinner', { location: v || null }, 'Food plan: central Thursday dinner location set to ' + (v || 'to be confirmed')); }));
  $$('#view [data-fpvm]').forEach(el => el.addEventListener('change', () => { const [vk, mk] = el.dataset.fpvm.split('|'); fpSave('venues/' + vk + '/menu', { [mk]:el.value }, 'Food plan: ' + vk + ' menu updated'); }));
  $$('#view [data-fpe]').forEach(tr => tr.onclick = () => OPEN.fpVendor(tr.dataset.fpe));
  if ($('#fpAddV')) $('#fpAddV').onclick = () => OPEN.fpVendor('');
