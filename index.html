@@ -1326,8 +1326,8 @@ const VLABEL = v => /^\s*logistics\s*$/i.test(v || '') ? 'Procurement' : v;   //
 const isTbdP = p => /^\s*TBD\b/i.test(p.name || '');
 /* The hub's own rule for "confirmed" (classic.html isConfirmed): status confirmed or ready. */
 const isConfP = p => ['confirmed', 'ready'].includes(String(p.status || '').toLowerCase());
-/* Teams that are NOT part of Logistics: the hub's cross-team list plus Finance and Observers. Everything else is Logistics (Core Team, F&B, Hotels, Transportation, Site Management, Procurement, Venue Design, and so on). */
-const NON_LOGISTICS = /^(finance|observers?|sports|registration|legal|hr( \/ ivs)?|ivs|technology|systems( & tech)?|marketing|command center)$/i;
+/* Teams that are NOT part of Logistics: the hub's cross-team list plus Finance, Observers, and Leadership (the overall program team — confirmed, but off the Logistics org chart by the user's Nov 28 call; still visible via "Show everyone"). Everything else is Logistics (Core Team, F&B, Hotels, Transportation, Site Management, Procurement, Venue Design, and so on). */
+const NON_LOGISTICS = /^(finance|observers?|sports|registration|legal|hr( \/ ivs)?|ivs|technology|systems( & tech)?|marketing|command center|leadership)$/i;
 const outsideLogistics = p => NON_LOGISTICS.test(String(p.vertical || '').trim()) || /^\s*(observer|finance)\b/i.test(p.role || '');
 let PEOPLE_ALL = false;   // "Show everyone" switch for this page only
 const PList = () => ents(S.prospects).map(([k,p]) => Object.assign({ _key:k }, p, p && p.vertical ? { vertical: VLABEL(p.vertical) } : {}));
