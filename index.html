@@ -1648,7 +1648,8 @@ function scApplyDays(){ const s = scDef(), ex = (s && s.extraDays) || [], want =
  if (DAYS.map(x => x[0]).join() !== want.map(x => x[0]).join()) { DAYS.splice(0, DAYS.length, ...want); ENG.dirty = true; } }
 function scDay(id, d){ const s = scDef(); if (!s) return null; const add = (s.lineAdd || {})[id]; if (add) return ((add.days || {})[d]) || { c:0, s:'', e:'' }; return ((s.lineDays || {})[id] || {})[d] || null; }
 function scLines(base){ const s = scDef(); if (!s) return base; const off = s.lineOff || {};
- return base.filter(l => !off[l._id]).map(l => (s.lineDays || {})[l._id] ? Object.assign({}, l, { _scen:1 }) : l).concat(ents(s.lineAdd).map(([k,l]) => Object.assign({ _id:k, _scen:1, order:90 }, l))); }
+ const isOff = Array.isArray(off) ? id => off.indexOf(id) >= 0 : id => !!off[id];
+ return base.filter(l => !isOff(l._id)).map(l => (s.lineDays || {})[l._id] ? Object.assign({}, l, { _scen:1 }) : l).concat(ents(s.lineAdd).map(([k,l]) => Object.assign({ _id:k, _scen:1, order:90 }, l))); }
 function scRates(){ const s = scDef(); return Object.assign({}, S.rates || {}, (s && s.rateAdd) || {}); }
 function scRows(rows){ const s = scDef(); if (!s || !s.sportVenue) return rows; const out = [];
  rows.forEach(r => { const m = s.sportVenue[r.sport]; if (!m) { out.push(r); return; } const vs = Array.isArray(m) ? m : [m]; out.push(Object.assign({}, r, { venue:vs[0] })); vs.slice(1).forEach(v => out.push(Object.assign({}, r, { venue:v, slots:1e-6 }))); }); return out; }
@@ -2394,6 +2395,29 @@ function venuesGlance(){
   + (withCount.length ? '<p class="hint">Average ' + nf(avg) + ' athletes per venue with athletes (' + withCount.length + ' of ' + V.length + ' venues have counts).</p>' : '')
   + '<div class="vdAct"><a class="btn" href="?tab=venues">See all venues →</a></div></div>';
 }
+/* M2M on Overview — the Wednesday run sheet on Today.
+   Reuses the Game days page's own data and rendering verbatim: MBlocks()
+   over the already-subscribed S.m2m (startData subscribes to m2m/<date>
+   for all six days and rerenders on change — no new subscription, no new
+   Firebase path), blkVenues() for the venue, clean() + noMoney() + t12()
+   + esc() exactly as RENDER.days renders a block row. Wednesday only
+   (2027-03-24, the day before the Games open), sorted by start time the
+   same way DCFG sorts ('99:99' puts blocks with no time last). Read-only:
+   rows carry no data-open and there is no save path — editing stays on
+   the Game days page. Schedule info only — no money, no dob — so guests
+   see this card too. */
+function m2mToday(){
+ const D = '2027-03-24';
+ const key = b => (/^\d/.test(b.start || '') ? String(b.start).padStart(5,'0') : '99:99');
+ const bs = MBlocks().filter(b => b._date === D).sort((a,b) => key(a).localeCompare(key(b)));
+ const note = (S.m2m[D] || {}).dayNote;
+ const tm = x => /^\d/.test(x || '') ? t12(x) : esc(x || '');
+ const head = '<div class="card" id="m2mCard"><div class="vdHead"><h2>Wednesday run sheet — Mar 24</h2><span class="pill">' + bs.length + (bs.length === 1 ? ' block' : ' blocks') + '</span></div><p class="hint">Minute-to-minute run sheet for the day before the Games open. Read-only here — edit the blocks on the Game days page.</p>' + (note ? '<p class="hint">' + esc(note) + '</p>' : '');
+ if (!bs.length) return head + '<div class="empty">No blocks yet — add them on the <a href="?tab=days">Game days page</a>.</div><div class="vdAct"><a class="btn" href="?tab=days">Open Game days →</a></div></div>';
+ return head + '<div class="tw"><table><thead><tr><th>Start</th><th>End</th><th>What</th><th>Team</th><th>Owner</th><th>Where</th></tr></thead><tbody>'
+  + bs.map(b => '<tr><td>' + tm(b.start) + '</td><td>' + tm(b.end) + '</td><td><b>' + esc(clean(b.activity)) + '</b>' + (b.detail ? '<br><small>' + esc(noMoney(clean(b.detail))) + '</small>' : '') + '</td><td class="sm">' + esc(b.lane || '') + '</td><td class="sm">' + esc(b.owner || '') + '</td><td class="sm">' + esc(blkVenues(b).join(', ')) + '</td></tr>').join('')
+  + '</tbody></table></div><div class="vdAct"><a class="btn" href="?tab=days">Open Game days →</a></div></div>';
+}
 function weeklyCard(){ const wk = wkKey(), prev = addDays(wk, -7), W = (S.plan.weekly || {}), cur = W[wk] || {}, last = W[prev] || {}, areas = rdAreas();
  const rows = areas.map(a => { const k = a.replace(/[.#$\/\[\]]/g, '_'), c = cur[k], l = last[k], x = c || l;
   if (x) return '<div class="wkR"><div><b>' + esc(a) + '</b><div class="sm">' + esc(x.note || '') + (c ? '' : ' <i>(last week)</i>') + (x.by ? ' · ' + esc(x.by) : '') + '</div></div><span class="pill ' + (RAG[x.rag] || '') + (c ? '' : ' wkOld') + '">' + esc(x.rag) + '</span></div>';
@@ -2407,7 +2431,7 @@ function weeklyOpen(){ const wk = wkKey(), areas = rdAreas(), W = (S.plan.weekly
  $('#wkA').onchange = fill; fill(); $$('#wkRag button').forEach(b => b.onclick = () => { rag = b.dataset.rag; $$('#wkRag button').forEach(x => x.classList.toggle('on', x === b)); });
  $('#wkSave').onclick = async () => { if (!rag) { toast('Pick green, amber or red.'); return; } const a = $('#wkA').value; if (await save('plan/weekly/' + wk + '/' + a.replace(/[.#$\/\[\]]/g, '_'), { area:a, rag, note:$('#wkN').value.trim(), by:me(), at:Date.now() }, 'status', a, 'Weekly status: ' + rag)) closeDrawer(); };
 }
-{ const _home = RENDER.home; RENDER.home = (...a) => { const r = _home(...a); try { const v = $('#view'); if (v && !$('#wkCard')) { const d = document.createElement('div'); d.innerHTML = weeklyCard(); const kp = v.querySelector('.kpis'); if (kp && kp.nextSibling) v.insertBefore(d.firstChild, kp.nextSibling); else v.appendChild(d.firstChild); $('#wkUpd') && ($('#wkUpd').onclick = weeklyOpen); } } catch(e) { console.warn('[hub] weekly card', e); } try { const v = $('#view'); if (v && !$('#vnCard')) { const d2 = document.createElement('div'); d2.innerHTML = venuesGlance(); const wkEl = v.querySelector('#wkCard'); if (wkEl) { if (wkEl.nextSibling) v.insertBefore(d2.firstChild, wkEl.nextSibling); else v.appendChild(d2.firstChild); } else { const kp2 = v.querySelector('.kpis'); if (kp2 && kp2.nextSibling) v.insertBefore(d2.firstChild, kp2.nextSibling); else v.appendChild(d2.firstChild); } } } catch(e) { console.warn('[hub] venues card', e); } return r; }; }
+{ const _home = RENDER.home; RENDER.home = (...a) => { const r = _home(...a); try { const v = $('#view'); if (v && !$('#wkCard')) { const d = document.createElement('div'); d.innerHTML = weeklyCard(); const kp = v.querySelector('.kpis'); if (kp && kp.nextSibling) v.insertBefore(d.firstChild, kp.nextSibling); else v.appendChild(d.firstChild); $('#wkUpd') && ($('#wkUpd').onclick = weeklyOpen); } } catch(e) { console.warn('[hub] weekly card', e); } try { const v = $('#view'); if (v && !$('#vnCard')) { const d2 = document.createElement('div'); d2.innerHTML = venuesGlance(); const wkEl = v.querySelector('#wkCard'); if (wkEl) { if (wkEl.nextSibling) v.insertBefore(d2.firstChild, wkEl.nextSibling); else v.appendChild(d2.firstChild); } else { const kp2 = v.querySelector('.kpis'); if (kp2 && kp2.nextSibling) v.insertBefore(d2.firstChild, kp2.nextSibling); else v.appendChild(d2.firstChild); } } } catch(e) { console.warn('[hub] venues card', e); } try { const v = $('#view'); if (v && !$('#m2mCard')) { const d3 = document.createElement('div'); d3.innerHTML = m2mToday(); const vnEl = v.querySelector('#vnCard'); if (vnEl) { if (vnEl.nextSibling) v.insertBefore(d3.firstChild, vnEl.nextSibling); else v.appendChild(d3.firstChild); } else { const wkEl2 = v.querySelector('#wkCard'); if (wkEl2) { if (wkEl2.nextSibling) v.insertBefore(d3.firstChild, wkEl2.nextSibling); else v.appendChild(d3.firstChild); } else { const kp3 = v.querySelector('.kpis'); if (kp3 && kp3.nextSibling) v.insertBefore(d3.firstChild, kp3.nextSibling); else v.appendChild(d3.firstChild); } } } } catch(e) { console.warn('[hub] m2m card', e); } return r; }; }
 
 /* ══════════ theme, boot ══════════ */
 const root = document.documentElement;
