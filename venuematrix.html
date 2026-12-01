@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAIG 2027 — Venue Needs Matrix</title>
+<meta name="description" content="Sports team working plan: hours, courts and fields needed per venue, checked against when venues open, food setup, volunteers and cost.">
+<style>
+:root{
+  /* One palette, always light (20 Oct 2026): matches the hub so the Program tab reads as one page.
+     High-contrast ink on white for phones in bright gyms. */
+  --bg:#f6f8fb; --card:#ffffff; --ink:#0f172a; --muted:#5b6b80; --line:#dfe5ee;
+  --accent:#0c2340; --good:#15803d; --warn:#b45309; --bad:#b91c1c; --soft:#fdf6e3;
+  --sel:#0c2340; --selink:#fff; --head:#f1f5f9;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 16px 90px}
+header.top{margin-bottom:18px}
+h1{font-size:23px;margin:0 0 5px;letter-spacing:-.02em;font-weight:650}
+.sub{color:var(--muted);font-size:14px;margin:0 0 10px}
+.meta{color:var(--muted);font-size:12.5px}
+.meta span + span::before{content:"·";margin:0 7px;opacity:.6}
+
+.bar{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:13px 15px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input[type=text],select,input[type=number],input[type=time]{background:var(--bg);color:var(--ink);
+  border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:14px inherit;min-width:0}
+button{background:var(--sel);color:var(--selink);border:0;border-radius:8px;
+  padding:9px 15px;font:600 13px inherit;cursor:pointer}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+button:hover{opacity:.9}
+.who{flex:1 1 220px}
+.status{margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.status.ok{color:var(--good)} .status.err{color:var(--bad)}
+
+.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);
+  border-radius:0 10px 10px 0;padding:12px 16px;margin:0 0 16px;font-size:13.5px}
+.note b{color:var(--warn)}
+
+h2{font-size:16px;margin:24px 0 8px;font-weight:650;letter-spacing:-.01em}
+.lead{color:var(--muted);font-size:13px;margin:0 0 10px}
+.tag{display:inline-block;font-size:9px;letter-spacing:.06em;text-transform:uppercase;
+  padding:1px 5px;border-radius:3px;margin-left:5px;vertical-align:middle;font-weight:600}
+.tag.you{background:rgba(217,119,6,.18);color:var(--warn);border:1px solid rgba(217,119,6,.35)}
+.tag.set{background:rgba(120,130,150,.15);color:var(--muted);border:1px solid var(--line)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+@media(max-width:700px){.split{grid-template-columns:1fr}}
+.half{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:11px 13px}
+.half h3{margin:0 0 6px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.half ul{margin:0;padding-left:16px;font-size:13px;line-height:1.65}
+.half.mine{border-left:3px solid rgba(120,130,150,.5)}
+.half.theirs{border-left:3px solid var(--warn)}
+.qbox{width:100%;min-height:110px;background:var(--card);border:1px solid var(--line);
+  border-radius:6px;color:inherit;font:inherit;padding:10px 12px;resize:vertical}
+.qbox:focus{outline:none;border-color:var(--warn)}
+
+.tblwrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:900px}
+thead th{background:var(--head);color:#334155;font-size:10.5px;text-transform:uppercase;
+  letter-spacing:.05em;font-weight:700;text-align:left;padding:10px 9px;white-space:nowrap}
+tbody td{border-bottom:1px solid var(--line);padding:7px;vertical-align:middle}
+td.ro{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.ro.key{color:var(--ink);font-weight:600}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--soft)}
+td input,td select{width:100%;border:1px solid transparent;background:transparent;padding:6px 7px}
+td input:focus,td select:focus{border-color:var(--accent);background:var(--bg);outline:none}
+td.num input{text-align:right;font-variant-numeric:tabular-nums;background:rgba(127,184,221,.08);border-radius:5px}
+td.num.locked{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+td.del{width:34px;text-align:center}
+td.del button{background:transparent;color:var(--muted);border:0;padding:4px 7px;font-size:15px}
+td.del button:hover{color:var(--bad)}
+
+.cards{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 4px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:12px 15px;flex:1 1 150px}
+.kpi .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.kpi .v{font-size:25px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.25;margin-top:2px}
+
+.vrow{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.vrow:last-child{border-bottom:0}
+.vrow .nm{font-weight:600;flex:1 1 230px;min-width:0}
+.vrow .sp{color:var(--muted);font-size:12.5px;flex:2 1 320px;min-width:0}
+.vrow .ct{font-variant-numeric:tabular-nums;font-weight:650;width:74px;text-align:right}
+.vrow .rf{color:var(--muted);font-size:12px;width:120px;text-align:right}
+.pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:5px;
+  border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.p-ok{color:var(--good);border-color:var(--good)}
+.p-hi{color:var(--bad);border-color:var(--bad)}
+.p-lo{color:var(--warn);border-color:var(--warn)}
+footer{margin-top:34px;padding-top:15px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+@media (max-width:620px){ .wrap{padding:18px 12px 70px} .status{margin-left:0;flex-basis:100%} }
+tr.grp td{background:var(--head);color:var(--accent);font-weight:600;cursor:pointer;padding:9px 10px;border-top:1px solid var(--line);user-select:none}
+tr.grp:hover td{background:var(--soft)}
+.spbtn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 9px;margin-left:6px;cursor:pointer;font-size:12px}
+td.moved{color:#b45309;font-weight:600}
+#fScen{display:none}
+/* Inside the hub (Program tab) the page drops its intro text and boxes: the hub already explains them. */
+html.emb body{background:#fff}
+html.emb .wrap{padding:8px 4px 40px}
+html.emb header.top .sub,html.emb header.top .meta,html.emb .note,html.emb .split{display:none}
+html.emb h1{font-size:18px}
+
+:root{--gold:#c79a3b;--navy:#0c2340}
+a{color:var(--navy)}
+.hublinks{font-size:13px;margin:0 0 4px}
+.hublinks a{color:var(--navy);text-decoration:none;font-weight:600}
+.hublinks a:hover{text-decoration:underline}
+.hublinks span{color:var(--muted);margin:0 6px}
+td.addr{font-size:12px;color:var(--muted);line-height:1.4;max-width:230px}
+td.addr b{color:var(--ink);font-size:13px}
+.pill.over{color:var(--bad);border-color:var(--bad);background:#fdf0ef}
+.pill.tight{color:var(--warn);border-color:var(--warn);background:#fdf6e3}
+.pill.okp{color:var(--good);border-color:var(--good);background:#eef7f1}
+.pill.mut{color:var(--muted)}
+td.days label{display:inline-block;font-size:11px;color:var(--muted);margin-right:7px;white-space:nowrap;cursor:pointer}
+td.days input{width:auto;accent-color:var(--navy)}
+td input[type=number]{min-width:56px}
+td.num input{background:rgba(199,154,59,.10)}
+.verdict{font-weight:700}
+tr.tot td{background:var(--head);font-weight:700}
+.cvenue small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+#contractRows td input[type=time]{min-width:82px}
+#contractRows td.num input{text-align:center}
+.contract-summary{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px}
+.contract-summary h3{margin:0 0 6px;font-size:13px}
+.contract-summary .lines{font-size:14px;line-height:1.8;white-space:pre-wrap}
+.contract-summary .empty{color:var(--muted)}
+.contract-summary button{margin-top:10px}
+#copyStatus{font-size:12.5px;color:var(--good);margin-left:10px}
+</style>
+<script>try{ if (window.self !== window.top) document.documentElement.classList.add('emb'); }catch(e){ document.documentElement.classList.add('emb'); }</script>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <p class="hublinks"><a href="./">&larr; Logistics Hub</a><span>|</span><a href="sportsplan.html">Sports Allocation</a><span>|</span><a href="venues.html">Venue Plan</a></p>
+  <h1>NAIG 2027 — Venue Needs Matrix</h1>
+  <p class="sub">How many hours, courts and fields each sport needs at each venue — checked against when the venues open, food setup, volunteers and cost.</p>
+  <div class="meta">
+    <span>Games: Thu 25 – Sun 28 March 2027</span><span>14 sports</span><span>100 events</span><span>14 regions</span><span>4,064 registrations &middot; 3,251 unique athletes</span><span id="lastsave">&mdash;</span>
+  </div>
+</header>
+
+<div class="note">
+  <b>For the contract, fill in Section 0 only — courts per day + start/end per day. The sections below are the detail behind it.</b><br>
+  <b>Texomo is out — removed 17 Nov 2026, do not add back.</b><br>
+  <b>Three numbers from you: hours, courts, fields.</b> Type them in and they save
+  themselves — no submit button. Put your name in the box so we know who changed what.
+  The baseline check underneath does the rest: it totals what you entered against the
+  hours each venue is actually open.
+</div>
+
+<div class="split">
+  <div class="half mine">
+    <h3>Already filled in</h3>
+    <ul>
+      <li><b>14 sports</b> — match lengths from NAIG Sports Central</li>
+      <li><b>10 venues</b> — status and address from the Venue Plan</li>
+      <li><b>Opening hours</b> for Railroad Park and Lake Park — hub defaults, to confirm</li>
+    </ul>
+  </div>
+  <div class="half theirs">
+    <h3>Yours to enter</h3>
+    <ul>
+      <li><b>Hours needed</b> and <b>courts / fields needed</b> per venue + sport</li>
+      <li><b>Opens / closes</b> and <b>food setup</b> per venue</li>
+      <li><b>Rate $/hr and budget</b> — only once the contract rate is confirmed</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar">
+  <input type="text" id="who" class="who" placeholder="Your name — so we know who entered this" autocomplete="name">
+  <select id="fVenue"><option value="">All venues</option></select>
+  <select id="fSport"><option value="">All sports</option></select>
+  <button type="button" id="addRow">+ Add row</button>
+  <button type="button" id="seed" class="ghost">Reset to seed</button>
+  <span class="status" id="status">Connecting&hellip;</span>
+</div>
+
+<h2>0 &middot; Contract — courts per day <span class="tag you">you</span></h2>
+<p class="lead">For the contract, fill in this section only — courts per day + start/end per day. Courts are blank for you to enter. Start/end times shown for Railroad Park and Lake Park are hub defaults — confirm them per venue. Texomo is out — removed 17 Nov 2026, do not add back.</p>
+<div class="tblwrap">
+  <table>
+    <thead><tr>
+      <th style="width:22%">Venue</th>
+      <th style="width:6%">Thu 25 Mar — Courts</th><th style="width:6%">Start</th><th style="width:6%">End</th>
+      <th style="width:6%">Fri 26 Mar — Courts</th><th style="width:6%">Start</th><th style="width:6%">End</th>
+      <th style="width:6%">Sat 27 Mar — Courts</th><th style="width:6%">Start</th><th style="width:6%">End</th>
+      <th style="width:6%">Sun 28 Mar — Courts</th><th style="width:6%">Start</th><th style="width:6%">End</th>
+    </tr></thead>
+    <tbody id="contractRows"></tbody>
+  </table>
+</div>
+<p class="lead">Start/end times shown for Railroad Park and Lake Park are hub defaults (start 08:00, lights end 23:30, daylight end 19:30, Fri end 17:00) — confirm them per venue.</p>
+<div class="contract-summary">
+  <h3>Contract lines — updates as you type</h3>
+  <div class="lines" id="contractSummary"><span class="empty">Nothing yet — enter courts per day above and the lines will appear here.</span></div>
+  <button type="button" id="copyContract">Copy contract lines</button><span id="copyStatus"></span>
+  <p class="lead" style="margin:8px 0 0">Copy these lines into the venue contract / email.</p>
+</div>
+
+<div class="cards">
+  <div class="kpi"><div class="k">Total hours needed</div><div class="v" id="kHours">0</div></div>
+  <div class="kpi"><div class="k">Court / field-hours</div><div class="v" id="kCFH">0</div></div>
+  <div class="kpi"><div class="k">Venues used</div><div class="v" id="kVenues">0</div></div>
+  <div class="kpi"><div class="k">Rows with hours</div><div class="v" id="kRows">0</div></div>
+  <div class="kpi"><div class="k">Venues OVER</div><div class="v" id="kOver">0</div></div>
+</div>
+
+<h2>1 &middot; Needs matrix <span class="tag you">you</span></h2>
+<p class="lead" id="shown">One row per venue + sport. Enter hours and courts / fields. Implied hours are worked out from matches &times; (match length + buffer) so you can see if your hours entry matches the draw.</p>
+<div class="tblwrap">
+  <table>
+    <thead><tr>
+      <th style="width:15%">Venue</th><th style="width:11%">Sport</th>
+      <th style="width:6%">Teams</th><th style="width:6%">Matches</th>
+      <th style="width:6%">Match length (mins)</th><th style="width:5%">Buffer (mins)</th>
+      <th style="width:7%">Hours needed <span class="tag you">you</span></th>
+      <th style="width:6%">Implied hours</th><th style="width:6%">Hours check</th>
+      <th style="width:7%">Courts / fields <span class="tag you">you</span></th>
+      <th style="width:7%">Type</th><th style="width:11%">Days needed</th>
+      <th style="width:12%">Notes / Blocker</th><th style="width:3%"></th>
+    </tr></thead>
+    <tbody id="needRows"></tbody>
+  </table>
+</div>
+
+<h2>2 &middot; Venue availability <span class="tag you">you</span></h2>
+<p class="lead">Opening times are <b>hub defaults to confirm, not contracted times</b> (start 08:00, lights end 23:30, daylight end 19:30, Friday end 17:00). Railroad Park and Lake Park hours are filled in from those defaults. Every other venue: enter the real opens / closes and hours. Food setup must fit inside the venue&rsquo;s open window.</p>
+<div class="tblwrap">
+  <table>
+    <thead><tr>
+      <th style="width:19%">Venue</th><th style="width:11%">Status</th>
+      <th style="width:6%">Opens</th><th style="width:6%">Closes</th><th style="width:6%">Lights?</th>
+      <th style="width:6%">Thu 25 Mar</th><th style="width:6%">Fri 26 Mar</th>
+      <th style="width:6%">Sat 27 Mar</th><th style="width:6%">Sun 28 Mar</th>
+      <th style="width:7%">Total hrs avail</th>
+      <th style="width:7%">Food setup earliest start</th><th style="width:6%">Food setup hrs</th>
+      <th style="width:8%">Venue must open by</th>
+    </tr></thead>
+    <tbody id="availRows"></tbody>
+  </table>
+</div>
+
+<h2>3 &middot; Baseline check</h2>
+<p class="lead">Worked out live from sections 1 and 2. Nothing here is typed except <b>courts / fields available</b> — that is the number the venue actually gives you. OVER means the sport needs more hours or more courts / fields than the venue can give in Thu 25 – Sun 28 Mar.</p>
+<div class="tblwrap">
+  <table>
+    <thead><tr>
+      <th style="width:17%">Venue</th><th style="width:9%">Total hours needed</th>
+      <th style="width:10%">Court / field-hours needed</th><th style="width:9%">Hrs avail per court / field</th>
+      <th style="width:10%">Courts / fields available <span class="tag you">you</span></th>
+      <th style="width:9%">Total capacity (court-hrs)</th><th style="width:8%">Utilisation</th>
+      <th style="width:9%">Spare / shortfall</th><th style="width:10%">Verdict</th>
+      <th style="width:9%">Est. venue cost</th>
+    </tr></thead>
+    <tbody id="baseRows"></tbody>
+  </table>
+</div>
+
+<h2>4 &middot; Food, volunteers &amp; cost</h2>
+<p class="lead"><b>Assumptions below are NOT confirmed</b> — confirm them with the food vendor and the volunteer lead before anyone relies on them. The $/hr rate is left blank on purpose: enter it only once the contract rate is confirmed. No rate has been assumed here.</p>
+<div class="tblwrap">
+  <table>
+    <thead><tr><th style="width:46%">Assumption</th><th style="width:14%">Value</th><th style="width:40%">Notes</th></tr></thead>
+    <tbody id="assumpRows"></tbody>
+  </table>
+</div>
+<p class="lead" style="margin-top:14px">Per venue — peak courts is the most courts / fields needed at once on that venue (from section 1), not the sum across sports.</p>
+<div class="tblwrap">
+  <table>
+    <thead><tr>
+      <th style="width:17%">Venue</th><th style="width:9%">Peak courts / fields</th>
+      <th style="width:8%">Hours needed</th><th style="width:10%">Court-hours needed</th>
+      <th style="width:9%">Rate $/hr <span class="tag you">you</span></th><th style="width:10%">Est. venue cost</th>
+      <th style="width:10%">Budget / contracted $ <span class="tag you">you</span></th>
+      <th style="width:9%">Over / under</th><th style="width:8%">Volunteers / shift</th>
+      <th style="width:10%">Volunteers total (all shifts &times; days)</th>
+    </tr></thead>
+    <tbody id="opsRows"></tbody>
+  </table>
+</div>
+
+<h2>Anything we got wrong, or need from us</h2>
+<p class="lead">Free text. Blockers, a venue that will not work for your format, or a number you
+cannot give us until something else is settled. This saves with the table.</p>
+<textarea class="qbox" id="questions" placeholder="e.g. Lake Park has no lights — can soccer finish by 19:30? / We cannot set basketball hours until the StarCenter Northlake contract confirms court count."></textarea>
+
+<footer>
+  Saves live to the NAIG 2027 Logistics Hub. Questions to Rizwan Ali.
+</footer>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getDatabase, ref, get, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const app = initializeApp({
+  apiKey:"AIzaSyC16ftKuUYRkwexYYUuk0i5fYsxxVzI_eU",
+  authDomain:"naig-2027.firebaseapp.com",
+  databaseURL:"https://naig-2027-default-rtdb.firebaseio.com",
+  projectId:"naig-2027",
+  storageBucket:"naig-2027.appspot.com",
+  messagingSenderId:"97335869563",
+  appId:"1:97335869563:web:1a15a49205c103333e22de"
+});
+
+const auth = getAuth(app), db = getDatabase(app);
+const PATH = "naig2027/venueMatrix";
+
+/* Venue master — from venues.html (status + address as of that page).
+   Status and address are read-only here; opens / closes / hours are yours to enter. */
+const VENUES = [
+  {name:"StarCenter Farmers Branch", status:"Confirmed", addr:"2400 Pike St, Farmers Branch, TX 75234"},
+  {name:"StarCenter Northlake", status:"Confirmed", addr:"13850 Chadwick Pkwy, Northlake, TX 76262"},
+  {name:"Pickler Universe", status:"Reserved", addr:"2800 N Interstate 35E, Carrollton, TX 75007"},
+  {name:"Courts of McKinney", status:"Contract review", addr:"3253 Alma Rd, McKinney, TX"},
+  {name:"Railroad Park", status:"Grounds locked", addr:"1301 Bennett Ln, Lewisville, TX 75057"},
+  {name:"Lake Park", status:"Unlit — daytime only", addr:"600 Sandy Beach Rd, Lewisville, TX 75057"},
+  {name:"Frisco ISD Athletic Complex", status:"In conversation", addr:"7210 Stadium Lane, Frisco, TX 75033"},
+  {name:"Skinner Sports Complex (Mansfield)", status:"In Works", addr:"920 N Holland Rd, Mansfield, TX 76063"},
+  {name:"Grand Prairie Cricket Stadium", status:"In conversation", addr:"1600 Lone Star Pkwy, Grand Prairie, TX 75050"},
+  {name:"TBD", status:"TBD", addr:"Add the venue in section 2 — name must match exactly."}
+];
+const VENUE_NAMES = VENUES.map(v=>v.name);
+const SPORTS = [
+  {name:"Badminton", length:45, venue:"StarCenter Farmers Branch", type:"Court", note:""},
+  {name:"Table Tennis", length:25, venue:"StarCenter Farmers Branch", type:"Table", note:""},
+  {name:"Basketball", length:40, venue:"StarCenter Northlake", type:"Court", note:""},
+  {name:"Volleyball", length:60, venue:"StarCenter Northlake", type:"Court", note:""},
+  {name:"Throwball", length:40, venue:"StarCenter Northlake", type:"Court", note:""},
+  {name:"Pickleball", length:30, venue:"Pickler Universe", type:"Court", note:""},
+  {name:"Dance", length:10, venue:"Pickler Universe", type:"Hall", note:""},
+  {name:"Chess", length:60, venue:"Courts of McKinney", type:"Room", note:"Indoor room upstairs — no court needed"},
+  {name:"Tennis", length:60, venue:"Courts of McKinney", type:"Court", note:""},
+  {name:"Track", length:15, venue:"Frisco ISD Athletic Complex", type:"Track", note:""},
+  {name:"Cricket (Hardball)", length:180, venue:"Railroad Park", type:"Pitch", note:"Cricket split: Railroad 3 pitches + Grand Prairie Stadium 1 (3:1)."},
+  {name:"Cricket (Tapeball)", length:90, venue:"Railroad Park", type:"Pitch", note:""},
+  {name:"Flag Football", length:50, venue:"Railroad Park", type:"Field", note:"Football / Flag Football at Skinner (Mansfield) in the newer outdoor scenario."},
+  {name:"Football (Soccer)", length:70, venue:"Railroad Park", type:"Field", note:"U18 is 7v7. Football / Flag Football at Skinner (Mansfield) in the newer outdoor scenario."}
+];
+const SPORT_NAMES = SPORTS.map(s=>s.name).sort();
+const TYPES = ["Court","Field","Pitch","Table","Hall","Track","Room"];
+const DAYS = [["thu","Thu 25"],["fri","Fri 26"],["sat","Sat 27"],["sun","Sun 28"]];
+
+function seedRows(){
+  const base = SPORTS.map(s=>({venue:s.venue, sport:s.name, teams:"", matches:"",
+    length:String(s.length), buffer:"15", hours:"", courts:"", type:s.type,
+    days:{thu:false,fri:false,sat:false,sun:false}, notes:s.note}));
+  base.push({venue:"Lake Park", sport:"Football (Soccer)", teams:"", matches:"",
+    length:"70", buffer:"15", hours:"", courts:"", type:"Field",
+    days:{thu:false,fri:false,sat:false,sun:false}, notes:"Was Scenario 2 backup — Texomo is out, confirm if still needed. Daytime only — no lights."});
+  return base;
+}
+function seedAvail(){
+  return VENUES.map(v=>{
+    const a = {venue:v.name, opens:"", closes:"", lights:"TBD",
+      hThu:"", hFri:"", hSat:"", hSun:"", foodStart:"", foodHours:"", openBy:"", courtsAvail:""};
+    if(v.name==="Railroad Park"){ a.opens="08:00"; a.closes="23:30"; a.lights="Yes";
+      a.hThu="15.5"; a.hFri="9"; a.hSat="15.5"; a.hSun="15.5"; }
+    if(v.name==="Lake Park"){ a.opens="08:00"; a.closes="19:30"; a.lights="No";
+      a.hThu="11.5"; a.hFri="9"; a.hSat="11.5"; a.hSun="11.5"; }
+    return a;
+  });
+}
+function seedCosts(){
+  const c = {};
+  VENUE_NAMES.forEach(v=>{ c[v] = {rate:"", budget:""}; });
+  return c;
+}
+/* Contract (Section 0) — one row per venue, courts per day blank to enter.
+   Start/end prefilled ONLY from hub defaults: Railroad Park 08:00–23:30
+   (Fri 17:00), Lake Park 08:00–19:30 (Fri 17:00). Everything else blank. */
+function seedContract(){
+  return VENUES.map(v=>{
+    const d = {thu:{courts:"",start:"",end:""}, fri:{courts:"",start:"",end:""},
+      sat:{courts:"",start:"",end:""}, sun:{courts:"",start:"",end:""}};
+    if(v.name==="Railroad Park"){
+      d.thu.start="08:00"; d.thu.end="23:30";
+      d.fri.start="08:00"; d.fri.end="17:00";
+      d.sat.start="08:00"; d.sat.end="23:30";
+      d.sun.start="08:00"; d.sun.end="23:30";
+    }
+    if(v.name==="Lake Park"){
+      d.thu.start="08:00"; d.thu.end="19:30";
+      d.fri.start="08:00"; d.fri.end="17:00";
+      d.sat.start="08:00"; d.sat.end="19:30";
+      d.sun.start="08:00"; d.sun.end="19:30";
+    }
+    return {venue:v.name, days:d};
+  });
+}
+function normContract(c){
+  const out = seedContract();
+  if(!Array.isArray(c)) return out;
+  c.forEach(sc=>{
+    if(!sc || typeof sc!=="object" || !sc.venue) return;
+    const t = out.find(x=>x.venue===sc.venue);
+    if(!t) return;
+    if(sc.days && typeof sc.days==="object"){
+      ["thu","fri","sat","sun"].forEach(k=>{
+        const sd = sc.days[k];
+        if(sd && typeof sd==="object"){
+          ["courts","start","end"].forEach(f=>{
+            if(sd[f]!==undefined && sd[f]!==null) t.days[k][f]=String(sd[f]);
+          });
+        }
+      });
+    }
+  });
+  return out;
+}
+const DEFAULT_ASSUMPTIONS = {foodLead:"90", volPerCourt:"2", volExtra:"4", shifts:"2", days:"4"};
+
+function blankRow(){ return {venue:"", sport:"", teams:"", matches:"", length:"",
+  buffer:"15", hours:"", courts:"", type:"", days:{thu:false,fri:false,sat:false,sun:false}, notes:""}; }
+function blankAvail(v){ return {venue:v, opens:"", closes:"", lights:"TBD",
+  hThu:"", hFri:"", hSat:"", hSun:"", foodStart:"", foodHours:"", openBy:"", courtsAvail:""}; }
+function normDays(d){
+  const out = {thu:false,fri:false,sat:false,sun:false};
+  if(d && typeof d === "object"){ DAYS.forEach(([k])=>{ out[k] = !!d[k]; }); return out; }
+  if(typeof d === "string"){ if(/thu/i.test(d)) out.thu=true; if(/fri/i.test(d)) out.fri=true;
+    if(/sat/i.test(d)) out.sat=true; if(/sun/i.test(d)) out.sun=true; }
+  return out;
+}
+function normRow(r){
+  const b = blankRow();
+  if(!r || typeof r !== "object") return b;
+  Object.keys(b).forEach(k=>{ if(k!=="days" && r[k]!==undefined && r[k]!==null) b[k]=String(r[k]); });
+  b.days = normDays(r.days);
+  return b;
+}
+
+let rows = [], avail = [], assumptions = Object.assign({}, DEFAULT_ASSUMPTIONS), costs = {},
+    questions = "", contract = [], saveTimer = null, ready = false, applying = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?"":s);
+const stat = (t, cls) => { const e=$("status"); e.textContent=t; e.className="status"+(cls?" "+cls:""); };
+function num(v){ const n=parseFloat(v); return isNaN(n)?0:n; }
+function has(v){ return v!==undefined && v!==null && String(v).trim()!==""; }
+function fmt(n){ return (Math.round(n*10)/10).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:1}); }
+function money(n){ return "$" + Math.round(n).toLocaleString(); }
+
+function implied(r){ return has(r.matches) ? num(r.matches)*(num(r.length)+num(r.buffer))/60 : 0; }
+function availFor(v){ return avail.find(a=>a.venue===v) || null; }
+function venueHours(a){ if(!a) return 0; return num(a.hThu)+num(a.hFri)+num(a.hSat)+num(a.hSun); }
+function venueMeta(v){ return VENUES.find(x=>x.name===v) || {name:v, status:"", addr:""}; }
+
+function perVenue(){
+  const out = {};
+  VENUE_NAMES.forEach(v=>{ out[v] = {hours:0, cfh:0, peak:0, rows:0}; });
+  rows.forEach(r=>{
+    if(!r.venue || !out[r.venue]) return;
+    const h = num(r.hours), c = num(r.courts);
+    out[r.venue].hours += h;
+    out[r.venue].cfh += h*c;
+    if(c > out[r.venue].peak) out[r.venue].peak = c;
+    if(has(r.hours)) out[r.venue].rows++;
+  });
+  return out;
+}
+function baselineFor(v, pv){
+  const a = availFor(v), p = pv[v] || {hours:0, cfh:0, peak:0};
+  const hav = a ? venueHours(a) : 0;
+  const cav = a ? num(a.courtsAvail) : 0;
+  const cap = (hav>0 && cav>0) ? hav*cav : 0;
+  const util = cap>0 ? p.cfh/cap : 0;
+  const spare = cap>0 ? cap-p.cfh : 0;
+  let verdict = "—";
+  if(cap>0){ verdict = p.cfh>cap ? "OVER" : (util>0.85 ? "TIGHT" : "OK"); }
+  return {hours:p.hours, cfh:p.cfh, peak:p.peak, hav, cav, cap, util, spare, verdict};
+}
+function volsFor(v, pv){
+  const peak = (pv[v]||{peak:0}).peak;
+  const per = peak*num(assumptions.volPerCourt) + num(assumptions.volExtra);
+  const total = per*num(assumptions.shifts)*num(assumptions.days);
+  return {per, total};
+}
+function costFor(v, pv){
+  const cfh = (pv[v]||{cfh:0}).cfh;
+  const c = costs[v] || {rate:"", budget:""};
+  const rate = num(c.rate);
+  const est = has(c.rate) ? cfh*rate : 0;
+  const over = (has(c.rate) && has(c.budget)) ? num(c.budget)-est : 0;
+  return {cfh, rate:c.rate, budget:c.budget, est, over, hasRate:has(c.rate), hasBudget:has(c.budget)};
+}
+
+function txt(val, ph, onchange, numeric, step){
+  const i=document.createElement("input");
+  i.type = numeric ? "number" : "text";
+  if(numeric){ i.min="0"; if(step) i.step=step; }
+  i.value=esc(val); i.placeholder=ph||"";
+  i.addEventListener("input", e=>onchange(e.target.value));
+  return i;
+}
+function sel(val, opts, onchange){
+  const s=document.createElement("select");
+  const b=document.createElement("option"); b.value=""; b.textContent="—"; s.appendChild(b);
+  opts.forEach(o=>{ const e=document.createElement("option"); e.value=o; e.textContent=o;
+    if(o===val) e.selected=true; s.appendChild(e); });
+  s.addEventListener("change", e=>onchange(e.target.value));
+  return s;
+}
+function ro(v, cls){
+  const s=document.createElement("span"); s.textContent = (v===""||v==null) ? "—" : esc(v);
+  if(cls) s.className=cls; return s;
+}
+
+const CONTRACT_DAYS = [["thu","Thu"],["fri","Fri"],["sat","Sat"],["sun","Sun"]];
+function contractLines(){
+  const lines = [];
+  contract.forEach(c=>{
+    const parts = [];
+    CONTRACT_DAYS.forEach(([k,lab])=>{
+      const d = c.days[k] || {};
+      if(!has(d.courts)) return;
+      let s = lab + ": " + String(d.courts).trim() + " court" + (num(d.courts)===1 ? "" : "s");
+      if(has(d.start) && has(d.end)) s += ", " + d.start + "–" + d.end;
+      else if(has(d.start)) s += ", from " + d.start;
+      else if(has(d.end)) s += ", until " + d.end;
+      parts.push(s);
+    });
+    if(parts.length) lines.push(c.venue + " — " + parts.join(" · "));
+  });
+  return lines;
+}
+function updateContractSummary(){
+  const el = $("contractSummary");
+  const lines = contractLines();
+  if(!lines.length){
+    el.innerHTML = '<span class="empty">Nothing yet — enter courts per day above and the lines will appear here.</span>';
+    return;
+  }
+  el.textContent = lines.join("\n");
+}
+function timeInput(val, onchange){
+  const i=document.createElement("input");
+  i.type="time"; i.value=esc(val||"");
+  i.addEventListener("input", e=>onchange(e.target.value));
+  return i;
+}
+function renderContract(){
+  const tb=$("contractRows"); tb.textContent="";
+  contract.forEach(c=>{
+    const tr=document.createElement("tr");
+    const m = venueMeta(c.venue);
+    const vtd=document.createElement("td"); vtd.className="cvenue";
+    vtd.textContent=c.venue;
+    const sm=document.createElement("small"); sm.textContent=m.status||"";
+    vtd.appendChild(sm);
+    tr.appendChild(vtd);
+    CONTRACT_DAYS.forEach(([k])=>{
+      const d = c.days[k];
+      const ctd=document.createElement("td"); ctd.className="num";
+      const ci=document.createElement("input");
+      ci.type="number"; ci.min="0"; ci.step="1"; ci.value=esc(d.courts||""); ci.placeholder="";
+      ci.addEventListener("input", e=>{ d.courts=e.target.value; updateContractSummary(); touch("contract"); });
+      ctd.appendChild(ci); tr.appendChild(ctd);
+      const std=document.createElement("td");
+      std.appendChild(timeInput(d.start, v=>{ d.start=v; updateContractSummary(); touch("contract"); }));
+      tr.appendChild(std);
+      const etd=document.createElement("td");
+      etd.appendChild(timeInput(d.end, v=>{ d.end=v; updateContractSummary(); touch("contract"); }));
+      tr.appendChild(etd);
+    });
+    tb.appendChild(tr);
+  });
+  updateContractSummary();
+}
+
+function renderNeeds(){
+  const tb=$("needRows"); tb.textContent="";
+  const fv=$("fVenue").value, fs=$("fSport").value;
+  let shown=0;
+  rows.forEach((r, idx)=>{
+    if(fv && r.venue!==fv) return;
+    if(fs && r.sport!==fs) return;
+    shown++;
+    const tr=document.createElement("tr");
+    const add=(node, cls)=>{ const td=document.createElement("td"); if(cls) td.className=cls;
+      td.appendChild(node); tr.appendChild(td); };
+    const upd = ()=>{ updateNeedsRow(tr, r); };
+    add(sel(r.venue, VENUE_NAMES, v=>{ r.venue=v; touch("needs"); }));
+    add(sel(r.sport, SPORT_NAMES, v=>{ r.sport=v;
+      const s = SPORTS.find(x=>x.name===v);
+      if(s){ r.length=String(s.length); r.type=s.type; renderNeeds(); }
+      touch("needs"); }));
+    add(txt(r.teams,"", v=>{ r.teams=v; touch("needs"); }, true), "num");
+    add(txt(r.matches,"", v=>{ r.matches=v; upd(); touch("needs"); }, true), "num");
+    add(txt(r.length,"", v=>{ r.length=v; upd(); touch("needs"); }, true), "num");
+    add(txt(r.buffer,"", v=>{ r.buffer=v; upd(); touch("needs"); }, true), "num");
+    add(txt(r.hours,"", v=>{ r.hours=v; upd(); touch("needs"); }, true, "0.5"), "num");
+    const imp=document.createElement("td"); imp.className="num locked"; tr.appendChild(imp);
+    const chk=document.createElement("td"); chk.className="num locked"; tr.appendChild(chk);
+    add(txt(r.courts,"", v=>{ r.courts=v; touch("needs"); }, true), "num");
+    add(sel(r.type, TYPES, v=>{ r.type=v; touch("needs"); }));
+    const dtd=document.createElement("td"); dtd.className="days";
+    DAYS.forEach(([k,lab])=>{
+      const l=document.createElement("label");
+      const c=document.createElement("input"); c.type="checkbox"; c.checked=!!r.days[k];
+      c.addEventListener("change", ()=>{ r.days[k]=c.checked; touch("needs"); });
+      l.appendChild(c); l.appendChild(document.createTextNode(" "+lab));
+      dtd.appendChild(l);
+    });
+    tr.appendChild(dtd);
+    add(txt(r.notes,"", v=>{ r.notes=v; touch("needs"); }));
+    const del=document.createElement("td"); del.className="del";
+    const b=document.createElement("button"); b.type="button"; b.textContent="×"; b.title="Delete row";
+    b.addEventListener("click", ()=>{
+      if(!confirm("Delete this row?")) return;
+      rows.splice(rows.indexOf(r),1); renderNeeds(); touch("needs");
+    });
+    del.appendChild(b); tr.appendChild(del);
+    updateNeedsRow(tr, r);
+    tb.appendChild(tr);
+  });
+  $("shown").textContent = shown===rows.length
+    ? ("Showing all "+rows.length+" rows. Filter above to work through one venue at a time.")
+    : ("Showing "+shown+" of "+rows.length+" rows.");
+}
+function updateNeedsRow(tr, r){
+  const imp = implied(r);
+  tr.children[7].textContent = has(r.matches) ? fmt(imp) : "—";
+  const chk = tr.children[8];
+  if(!has(r.hours)){ chk.textContent="—"; chk.style.color=""; return; }
+  const d = num(r.hours)-imp;
+  chk.textContent = (d>=0?"+":"") + fmt(d);
+  chk.style.color = Math.abs(d) < 0.51 ? "" : "var(--warn)";
+}
+
+function renderAvail(){
+  const tb=$("availRows"); tb.textContent="";
+  avail.forEach(a=>{
+    const tr=document.createElement("tr");
+    const add=(node, cls)=>{ const td=document.createElement("td"); if(cls) td.className=cls;
+      td.appendChild(node); tr.appendChild(td); };
+    const m = venueMeta(a.venue);
+    const vtd=document.createElement("td"); vtd.className="addr";
+    const b=document.createElement("b"); b.textContent=a.venue; vtd.appendChild(b);
+    vtd.appendChild(document.createElement("br"));
+    vtd.appendChild(document.createTextNode(m.addr||""));
+    tr.appendChild(vtd);
+    add(ro(m.status));
+    const upd = ()=>{ updateAvailRow(tr, a); };
+    add(txt(a.opens,"08:00", v=>{ a.opens=v; touch("avail"); }));
+    add(txt(a.closes,"23:30", v=>{ a.closes=v; touch("avail"); }));
+    add(sel(a.lights, ["Yes","No","TBD"], v=>{ a.lights=v; touch("avail"); }));
+    add(txt(a.hThu,"", v=>{ a.hThu=v; upd(); touch("avail"); }, true, "0.5"), "num");
+    add(txt(a.hFri,"", v=>{ a.hFri=v; upd(); touch("avail"); }, true, "0.5"), "num");
+    add(txt(a.hSat,"", v=>{ a.hSat=v; upd(); touch("avail"); }, true, "0.5"), "num");
+    add(txt(a.hSun,"", v=>{ a.hSun=v; upd(); touch("avail"); }, true, "0.5"), "num");
+    const tot=document.createElement("td"); tot.className="num locked"; tr.appendChild(tot);
+    add(txt(a.foodStart,"", v=>{ a.foodStart=v; touch("avail"); }));
+    add(txt(a.foodHours,"", v=>{ a.foodHours=v; touch("avail"); }, true, "0.5"), "num");
+    add(txt(a.openBy,"", v=>{ a.openBy=v; touch("avail"); }));
+    updateAvailRow(tr, a);
+    tb.appendChild(tr);
+  });
+}
+function updateAvailRow(tr, a){
+  const t = venueHours(a);
+  tr.children[9].textContent = t>0 ? fmt(t) : "—";
+}
+
+function renderBaseline(){
+  const tb=$("baseRows"); tb.textContent="";
+  const pv = perVenue();
+  VENUE_NAMES.forEach(v=>{
+    const bl = baselineFor(v, pv);
+    const cf = costFor(v, pv);
+    const tr=document.createElement("tr");
+    const add=(node, cls)=>{ const td=document.createElement("td"); if(cls) td.className=cls;
+      td.appendChild(node); tr.appendChild(td); };
+    add(ro(v,""), "ro key");
+    add(ro(bl.hours>0?fmt(bl.hours):"—"), "num locked");
+    add(ro(bl.cfh>0?fmt(bl.cfh):"—"), "num locked");
+    add(ro(bl.hav>0?fmt(bl.hav):"—"), "num locked");
+    const a = availFor(v);
+    add(txt(a?a.courtsAvail:"", "", val=>{ if(a){ a.courtsAvail=val; updateBaselineRow(tr, v); }
+      touch("baseline"); }, true), "num");
+    const cap=document.createElement("td"); cap.className="num locked"; tr.appendChild(cap);
+    const ut=document.createElement("td"); ut.className="num locked"; tr.appendChild(ut);
+    const sp=document.createElement("td"); sp.className="num locked"; tr.appendChild(sp);
+    const vd=document.createElement("td"); tr.appendChild(vd);
+    const ec=document.createElement("td"); ec.className="num locked"; tr.appendChild(ec);
+    updateBaselineRow(tr, v);
+    tb.appendChild(tr);
+  });
+}
+function updateBaselineRow(tr, v){
+  const pv = perVenue();
+  const bl = baselineFor(v, pv);
+  const cf = costFor(v, pv);
+  tr.children[5].textContent = bl.cap>0 ? fmt(bl.cap) : "—";
+  tr.children[6].textContent = bl.cap>0 ? Math.round(bl.util*100)+"%" : "—";
+  tr.children[7].textContent = bl.cap>0 ? (bl.spare>=0?"+":"") + fmt(bl.spare) : "—";
+  const vd = tr.children[8]; vd.textContent="";
+  const pill=document.createElement("span");
+  pill.className = "pill " + (bl.verdict==="OVER" ? "over" : bl.verdict==="TIGHT" ? "tight" : bl.verdict==="OK" ? "okp" : "mut");
+  pill.textContent = bl.verdict==="—" ? "Needs availability" : bl.verdict + (bl.verdict==="OVER" ? " — need more hours / courts" : bl.verdict==="TIGHT" ? " — over 85%" : " — baseline fits");
+  vd.appendChild(pill);
+  tr.children[9].textContent = cf.hasRate ? money(cf.est) : "—";
+}
+
+function renderAssumptions(){
+  const tb=$("assumpRows"); tb.textContent="";
+  const defs = [
+    ["foodLead","Food setup lead time before first match (mins)","Venue must open this much earlier than the first match. Confirm with the food vendor."],
+    ["volPerCourt","Volunteers per court / field per shift","Confirm with the volunteer lead."],
+    ["volExtra","Extra volunteers per venue per shift (ops / check-in / food)","Confirm with the volunteer lead."],
+    ["shifts","Shifts per day","Confirm."],
+    ["days","Days (Thu 25 – Sun 28 Mar 2027)","Games dates."]
+  ];
+  defs.forEach(([key, label, note])=>{
+    const tr=document.createElement("tr");
+    const td1=document.createElement("td"); td1.textContent=label; tr.appendChild(td1);
+    const td2=document.createElement("td");
+    td2.appendChild(txt(assumptions[key],"", v=>{ assumptions[key]=v; renderBaseline(); renderOps(); renderTotals(); touch("ops"); }, true));
+    tr.appendChild(td2);
+    const td3=document.createElement("td"); td3.textContent=note; tr.appendChild(td3);
+    tb.appendChild(tr);
+  });
+}
+
+function renderOps(){
+  const tb=$("opsRows"); tb.textContent="";
+  const pv = perVenue();
+  VENUE_NAMES.forEach(v=>{
+    const bl = baselineFor(v, pv);
+    const cf = costFor(v, pv);
+    const vl = volsFor(v, pv);
+    const tr=document.createElement("tr");
+    const add=(node, cls)=>{ const td=document.createElement("td"); if(cls) td.className=cls;
+      td.appendChild(node); tr.appendChild(td); };
+    add(ro(v,""), "ro key");
+    add(ro(bl.peak>0?String(bl.peak):"—"), "num locked");
+    add(ro(bl.hours>0?fmt(bl.hours):"—"), "num locked");
+    add(ro(bl.cfh>0?fmt(bl.cfh):"—"), "num locked");
+    if(!costs[v]) costs[v]={rate:"", budget:""};
+    add(txt(costs[v].rate,"", val=>{ costs[v].rate=val; updateOpsRow(tr, v); touch("ops"); }, true, "0.01"), "num");
+    const ec=document.createElement("td"); ec.className="num locked"; tr.appendChild(ec);
+    add(txt(costs[v].budget,"", val=>{ costs[v].budget=val; updateOpsRow(tr, v); touch("ops"); }, true, "0.01"), "num");
+    const ou=document.createElement("td"); ou.className="num locked"; tr.appendChild(ou);
+    add(ro(String(vl.per)), "num locked");
+    add(ro(String(vl.total)), "num locked");
+    updateOpsRow(tr, v);
+    tb.appendChild(tr);
+  });
+}
+function updateOpsRow(tr, v){
+  const pv = perVenue();
+  const cf = costFor(v, pv);
+  tr.children[5].textContent = cf.hasRate ? money(cf.est) : "—";
+  tr.children[7].textContent = (cf.hasRate && cf.hasBudget) ? (cf.over>=0?"+":"") + money(cf.over) : "—";
+}
+
+function renderTotals(){
+  const pv = perVenue();
+  let hours=0, cfh=0, used=0, rowsWith=0, over=0;
+  VENUE_NAMES.forEach(v=>{
+    const bl = baselineFor(v, pv);
+    hours += bl.hours; cfh += bl.cfh;
+    if(bl.hours>0 || bl.cfh>0) used++;
+    if(bl.verdict==="OVER") over++;
+  });
+  rows.forEach(r=>{ if(has(r.hours)) rowsWith++; });
+  $("kHours").textContent = fmt(hours);
+  $("kCFH").textContent = fmt(cfh);
+  $("kVenues").textContent = String(used);
+  $("kRows").textContent = String(rowsWith);
+  $("kOver").textContent = String(over);
+}
+
+function renderAll(){
+  renderContract(); renderNeeds(); renderAvail(); renderBaseline(); renderAssumptions(); renderOps(); renderTotals();
+}
+function fillFilters(){
+  const keep=(id, vals)=>{
+    const s=$(id), cur=s.value;
+    while(s.options.length>1) s.remove(1);
+    vals.forEach(v=>{ const o=document.createElement("option"); o.value=v; o.textContent=v; s.appendChild(o); });
+    s.value = vals.indexOf(cur)>-1 ? cur : "";
+  };
+  keep("fVenue", VENUE_NAMES.filter(v=>rows.some(r=>r.venue===v)));
+  keep("fSport", [...new Set(rows.map(r=>r.sport).filter(Boolean))].sort());
+}
+
+function touch(source){
+  if(source==="contract"){ updateContractSummary(); }
+  if(source==="needs"){ renderBaseline(); renderOps(); renderTotals(); }
+  if(source==="avail"){ renderBaseline(); renderOps(); renderTotals(); }
+  if(source==="baseline"){ renderOps(); renderTotals(); }
+  if(source==="ops"){ renderBaseline(); renderTotals(); }
+  if(!ready) return;
+  stat("Saving…");
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(save, 700);
+}
+async function save(){
+  try{
+    await set(ref(db, PATH), {
+      rows: rows, avail: avail, assumptions: assumptions, costs: costs,
+      contract: contract,
+      questions: ($("questions").value||""),
+      updatedBy: ($("who").value||"").trim() || "unnamed",
+      updatedAt: new Date().toISOString()
+    });
+    stat("Saved", "ok");
+  }catch(e){ stat("Not saved — "+e.message, "err"); }
+}
+
+$("addRow").addEventListener("click", ()=>{
+  rows.push(blankRow()); fillFilters(); renderNeeds(); touch("needs");
+});
+$("seed").addEventListener("click", ()=>{
+  if(rows.some(r=>has(r.hours)||has(r.courts)) &&
+     !confirm("This replaces the matrix with the seed rows and clears every hours / courts entry. Continue?")) return;
+  rows = seedRows(); avail = seedAvail(); assumptions = Object.assign({}, DEFAULT_ASSUMPTIONS);
+  costs = seedCosts(); fillFilters(); renderAll(); touch("needs");
+});
+["fVenue","fSport"].forEach(id=>$(id).addEventListener("change", renderNeeds));
+$("who").addEventListener("input", ()=>touch("who"));
+$("questions").addEventListener("input", ()=>touch("questions"));
+$("copyContract").addEventListener("click", async ()=>{
+  const lines = contractLines();
+  const el = $("copyStatus");
+  if(!lines.length){ el.textContent = "Nothing to copy yet — enter courts per day first."; return; }
+  const text = lines.join("\n");
+  try{
+    await navigator.clipboard.writeText(text);
+    el.textContent = "Copied — paste into the contract / email.";
+  }catch(e){
+    const ta=document.createElement("textarea");
+    ta.value=text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); el.textContent = "Copied — paste into the contract / email."; }
+    catch(e2){ el.textContent = "Copy failed — select the lines above and copy them manually."; }
+    document.body.removeChild(ta);
+  }
+  setTimeout(()=>{ el.textContent=""; }, 4000);
+});
+
+/* Only create an anonymous session when there is NO existing session.
+   This page shares an origin and a Firebase app with the hub, so an
+   unconditional signInAnonymously() replaced a signed-in user's Google
+   session and dropped them to view-only on the hub. Fixed 16 Oct 2026. */
+onAuthStateChanged(auth, u=>{
+  if(!u){ signInAnonymously(auth).catch(e=>stat("Sign-in failed — "+e.message,"err")); return; }
+  stat(u.isAnonymous ? "Connected" : ("Connected as "+(u.email||"signed-in user")));
+
+  onValue(ref(db, PATH), snap=>{
+    const v=snap.val();
+    if(applying) return;
+    if(v && (Array.isArray(v.rows) || Array.isArray(v.avail))){
+      const incomingRows = Array.isArray(v.rows) ? v.rows.map(normRow).filter(r=>r.venue!=="Texomo Ground") : null; /* removed venue — drop any previously saved row for it on load */
+      const incomingAvail = Array.isArray(v.avail) ? v.avail : null;
+      const incomingContract = Array.isArray(v.contract) ? normContract(v.contract) : null;
+      const changed = (incomingRows && JSON.stringify(incomingRows)!==JSON.stringify(rows))
+        || (incomingAvail && JSON.stringify(incomingAvail)!==JSON.stringify(avail))
+        || (incomingContract && JSON.stringify(incomingContract)!==JSON.stringify(contract))
+        || (v.assumptions && JSON.stringify(v.assumptions)!==JSON.stringify(assumptions))
+        || (v.costs && JSON.stringify(v.costs)!==JSON.stringify(costs));
+      if(changed){
+        applying=true;
+        if(incomingRows) rows = incomingRows;
+        if(incomingContract) contract = incomingContract;
+        if(incomingAvail){
+          avail = seedAvail();
+          incomingAvail.forEach(sa=>{
+            const t = avail.find(a=>a.venue===sa.venue);
+            if(t) Object.keys(t).forEach(k=>{ if(sa[k]!==undefined && sa[k]!==null) t[k]=String(sa[k]); });
+          });
+        }
+        if(v.assumptions && typeof v.assumptions==="object")
+          assumptions = Object.assign({}, DEFAULT_ASSUMPTIONS, v.assumptions);
+        if(v.costs && typeof v.costs==="object"){
+          costs = seedCosts();
+          Object.keys(v.costs).forEach(k=>{ if(costs[k]) costs[k]=Object.assign({rate:"",budget:""}, v.costs[k]); });
+        }
+        fillFilters(); renderAll();
+        applying=false;
+      }
+      if(v && typeof v.questions==="string" && document.activeElement!==$("questions")
+         && $("questions").value!==v.questions){ $("questions").value=v.questions; }
+      if(v && v.updatedBy){
+        $("lastsave").textContent = "Last edited by "+v.updatedBy+
+          (v.updatedAt ? " — "+new Date(v.updatedAt).toLocaleString() : "");
+      }
+    }
+    ready = true;
+    if(!$("status").textContent.startsWith("Saved")) stat("Connected","ok");
+  }, err=>stat("Cannot read — "+err.message,"err"));
+});
+
+rows = seedRows(); avail = seedAvail(); costs = seedCosts(); contract = seedContract();
+fillFilters(); renderAll();
+</script>
+</body>
+</html>
