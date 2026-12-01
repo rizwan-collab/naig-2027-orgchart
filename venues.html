@@ -581,7 +581,7 @@ import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10
       var p = num(r.slots) * num(r.cap); if (!(p > 0)) return;
       var sp = String(r.sport || "Other").split(" - ")[0];
       /* O2: cricket (Hardball + Tapeball) plays across 4 pitches, Railroad 3 and Lake Park 1, so athletes split 3:1 (Rizwan, 21 Oct). */
-      var parts = (lkCricket && /Railroad|Lake Park/.test(venueOf(r, ik, ok)) && /^Cricket/.test(String(r.sport || "")) ? [["Railroad Park", 3 / 4], ["Lake Park", 1 / 4]] : [[venueOf(r, ik, ok), 1]];
+      var parts = (lkCricket && /Railroad|Lake Park/.test(venueOf(r, ik, ok)) && /^Cricket/.test(String(r.sport || "")) ? [["Railroad Park", 3 / 4], ["Lake Park", 1 / 4]] : [[venueOf(r, ik, ok), 1]]);
       parts.forEach(function(pt){ var v = pt[0], q = p * pt[1];
         if (!G[v]) { G[v] = { name: v, people: 0, sports: {} }; order.push(v); }
         G[v].people += q; G[v].sports[sp] = (G[v].sports[sp] || 0) + q; });
