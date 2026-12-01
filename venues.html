@@ -167,16 +167,6 @@ footer{margin-top:38px;padding-top:16px;border-top:1px solid var(--line);color:v
   </ul>
 </div>
 
-<div class="card">
-  <h3>Scenario 2 — only if the Texomo contract lands</h3>
-  <ul>
-    <li>Men's matches move to Texomo in Calera, Oklahoma — five grounds on one site.</li>
-    <li>Women's matches stay at Railroad Park.</li>
-    <li>Lake Park drops to soccer 7v7 backup only.</li>
-    <li>Trade-off: two sites instead of one, so two setups, two crews and two schedules, plus the travel to Calera.</li>
-    <li><strong>Not selectable yet</strong> — the Texomo contract has not been received.</li>
-  </ul>
-</div>
 
 <footer>
   Prepared by Logistics from the NAIG 2027 Logistics Hub. Statuses reflect what is contracted or committed as of
@@ -241,10 +231,6 @@ footer{margin-top:38px;padding-top:16px;border-top:1px solid var(--line);color:v
         {n:"Baylor Scott & White Urgent Care+ Lewisville", d:"540 Surf St, Lewisville · (972) 420-9900 · Sat–Sun 8am–5pm"},
         {n:"Medical City ER Cross Timbers", d:"1596 W Main St, Lewisville · (972) 829-4862 · open 24 hours", er:true}
       ]},
-    "Texomo Ground": {
-      addr:"11 Platter Cutoff Rd, Calera, OK 74730", st:"wk", stt:"Quoted — contract pending",
-      poc:"Abid (Sports team) · our channel is Kiran Surani",
-      uc:[{n:"Not yet researched", d:"Calera is in Bryan County, Oklahoma — nearest urgent care and ER still to be confirmed."}]},
     "Frisco ISD Athletic Complex": {
       addr:"7210 Stadium Lane, Frisco, TX 75033", st:"wk", stt:"In conversation",
       poc:"Nicholas R. Sharp, Assistant Director of Athletics, Frisco ISD · sharpn@friscoisd.org · (469) 633-6170 x36124",
@@ -283,8 +269,8 @@ footer{margin-top:38px;padding-top:16px;border-top:1px solid var(--line);color:v
     {sport:"Chess",            n:56,  v1:"Courts of McKinney",        note:"4 per region × 14 · upstairs room"},
     {sport:"Football (Soccer)",           n:660, v1:"Railroad Park",             note:"44 teams × 15 roster · official roster max is 18 · U18 plays 7v7 · Lake Park holds 7v7 backup"},
     {sport:"Flag Football",    n:264, v1:"Railroad Park",             note:"22 teams × 12 roster · official roster max is 15"},
-    {sport:"Cricket (Hardball) — 18+ Open",    n:210, v1:"Railroad Park",             v2:"Texomo Ground",
-      note:"Two lit grounds · Lake Park pitch for daytime play", note2:"Five grounds on one site"},
+    {sport:"Cricket (Hardball) — 18+ Open",    n:210, v1:"Railroad Park",             v2:"Lake Park",
+      note:"Two lit grounds · Lake Park pitch for daytime play"},
     {sport:"Cricket (Tapeball) — 18+ Women's",  n:90,  v1:"Railroad Park",             note:"Lit ground", note2:"Stays in Lewisville"},
     {sport:"Track",  n:224, v1:"Frisco ISD Athletic Complex", note:"16 per region × 14 · six distances: 100m 200m 400m 800m 1500m 5000m"},
     {sport:"Opening Ceremony", n:0,   v1:"Grand Prairie Cricket Stadium", note:"Whole-Games attendance — not counted as competition registrations"},
@@ -293,7 +279,7 @@ footer{margin-top:38px;padding-top:16px;border-top:1px solid var(--line);color:v
 
   var NOTES = {
     1:'<div class="note"><b>Lake Park is daylight only.</b> It has one pitch already, but the pitch is not lit, and the City of Lewisville has said tree coverage and light pole placement make adding further pitches difficult. Railroad Park is lit, so anything that may run into the evening has to be scheduled there.</div>',
-    2:'<div class="note"><b>Scenario 2 is not committed.</b> Texomo has quoted for Thursday to Sunday, five grounds per day, and the quote came in on 14 October \u2014 but the contract itself has still not been received. Railroad Park still hosts the women\'s matches in this scenario, so cricket would run at two sites. Calera is in Oklahoma, so travel, volunteer cover and urgent care all need working through before this can be chosen.</div>'
+    2:'<div class="note"><b>Decided state.</b> Texomo is out; cricket at Railroad Park and Lake Park, soccer and flag football at Skinner only, Grand Prairie out.</div>'
   };
 
 
@@ -522,7 +508,7 @@ import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10
   var SCN = {}; /* scenarios retired 21 Oct 2026: B1 + O2 are the sheet */
   var OSCN = {};
   var LBL = { cur: "Current", a0: "Indoor: Original (Table Tennis at Farmers Branch, Volleyball at Northlake)", b2: "Indoor: B2 (Throwball to Farmers Branch)",
-    o0: "Outdoor: Original (everything at Railroad)", o1: "Outdoor: O1 (Hardball to Texomo)" };
+    o0: "Outdoor: Original (everything at Railroad)" };
   function pick(k, map){ var v = "cur"; try { v = localStorage.getItem(k) || "cur"; } catch(e){} return map[v] ? v : "cur"; }
   function venueOf(r, ik, ok){
     var v = r.venue || "TBD", s = String(r.sport || ""), m = SCN[ik], i;
@@ -537,7 +523,7 @@ import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10
   function el(t, c, x){ var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   var ROWS = [], OV = 20, LIVE = {}, STATIC = window.__VPV || {};
   function ath(x){ return Math.round(x * (1 - OV / 100)); }
-  var ALIAS = { "Skinner Sports Complex (Mansfield)": "skinner", "Texomo Ground": "texomo" }; /* live records are "Skinner Sports Complex (Mansfield)", "Texomo Cricket Ground — Calera, OK" */
+  var ALIAS = { "Skinner Sports Complex (Mansfield)": "skinner" }; /* live records are "Skinner Sports Complex (Mansfield)" */
   function liveRec(name){ var k = ALIAS[name] || key(name), hit = null; Object.keys(LIVE).forEach(function(id){ var r = LIVE[id] || {}, rk = key(r.name); if (!hit && rk && (rk.indexOf(k) >= 0 || k.indexOf(rk) >= 0)) hit = r; }); return hit; }
   function staticRec(name){ if (STATIC[name]) return STATIC[name]; var k = key(name), hit = null; Object.keys(STATIC).forEach(function(n){ var nk = key(n); if (!hit && (nk.indexOf(k) >= 0 || k.indexOf(nk) >= 0)) hit = STATIC[n]; }); return hit || {}; }
   function tagCls(s){ s = String(s || "").toLowerCase(); if (/confirm|signed|contract/.test(s)) return "ok"; if (/declin|not avail|not select/.test(s)) return "bad"; if (/tbd|^$/.test(s)) return "no"; return "warn"; }
@@ -560,7 +546,7 @@ import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10
   /* 21 Oct 2026 (Rizwan): the scenario toggle on the Venue plan, same as Sports Allocation. Tap one: every card below
      switches, and the slots form follows (shared choice: naigScenPick / naigScenOut). View only, nothing is saved. */
   var IND = [["cur","B1 (current)","Volleyball at Farmers Branch, Table Tennis at Northlake"],["a0","Original","Table Tennis at Farmers Branch, Volleyball at Northlake"],["b2","B2","Throwball to Farmers Branch, Table Tennis and Volleyball at Northlake"]];
-  var OUT = [["cur","O2 (current)","Cricket on Railroad (3 pitches) + GP Stadium (1). Football and Flag Football at Skinner (Mansfield)"],["o0","Original","Everything at Railroad Park"],["o1","O1 \u00b7 RR + OKC","Hardball to Texomo. Railroad has Football, Flag Football, Tapeball"]];
+  var OUT = [["cur","O2 (current)","Cricket on Railroad (3 pitches) + Lake Park (1). Football and Flag Football at Skinner (Mansfield)"],["o0","Original","Everything at Railroad Park"]];
   function drawPick(ik, ok){
     function totals(ik2, ok2, fn){ var T = {}; ROWS.forEach(function(r){ var p = num(r.slots) * num(r.cap); if (!(p > 0)) return; var b = fn(venueOf(r, ik2, ok2), r); if (b) T[b] = (T[b] || 0) + p; }); return T; }
     function grp(title, list, cur, key, fn, cols){
@@ -579,9 +565,9 @@ import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10
     pickBox.appendChild(grp("Indoor \u00b7 StarCenters", IND, ik, "naigScenPick", function(v){ return /Farmers Branch/.test(v) ? "Farmers Branch" : /Northlake/.test(v) ? "Northlake" : ""; }, ["Farmers Branch", "Northlake"]));
     pickBox.appendChild(grp("Outdoor \u00b7 Railroad Park", OUT, ok, "naigScenOut", function(v, r, k){
       if (!/Railroad|Grand Prairie|Skinner/.test(String(r.venue || ""))) return "";
-      if (k === "cur" && /Railroad|Grand Prairie/.test(v)) return "Railroad + GP Stadium";
-      return /Railroad/.test(v) ? "Railroad" : /Texomo/.test(v) ? "Texomo (OKC)" : /Mansfield/.test(v) ? "Skinner (Mansfield)" : "";
-    }, ["Railroad", "Railroad + GP Stadium", "Texomo (OKC)", "Skinner (Mansfield)"]));
+      if (k === "cur" && /Railroad|Lake Park/.test(v)) return "Railroad + Lake Park";
+      return /Railroad/.test(v) ? "Railroad" : /Lake Park/.test(v) ? "Lake Park" : /Mansfield/.test(v) ? "Skinner (Mansfield)" : "";
+    }, ["Railroad", "Railroad + Lake Park", "Lake Park", "Skinner (Mansfield)"]));
   }
   function render(){
     var ik = pick("naigScenPick", SCN), ok = pick("naigScenOut", OSCN);
@@ -590,12 +576,12 @@ import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10
     var b = el("b", "", [ik, ok].filter(function(x){ return x !== "cur"; }).map(function(x){ return LBL[x]; }).join(" + ") || "Current, as in the sheet"); scenBox.appendChild(b);
     scenBox.appendChild(document.createTextNode(". Also set in Program \u2192 Sports Allocation; the two stay in step."));
     if (!ROWS.length) { out.textContent = "Loading the slot sheet…"; return; }
-    var G = {}, order = [], gpCricket = ROWS.some(function(r){ return /^Cricket/.test(String(r.sport || "")) && /Grand Prairie/.test(venueOf(r, ik, ok)); }); /* cricket at GP: Railroad 3 pitches + GP 1, split 3:1 */
+    var G = {}, order = [], lkCricket = ROWS.some(function(r){ return /^Cricket/.test(String(r.sport || "")) && /Railroad/.test(venueOf(r, ik, ok)); }); /* cricket at Lake Park: Railroad 3 pitches + Lake Park 1, split 3:1 */
     ROWS.forEach(function(r){
       var p = num(r.slots) * num(r.cap); if (!(p > 0)) return;
       var sp = String(r.sport || "Other").split(" - ")[0];
-      /* O2: cricket (Hardball + Tapeball) plays across 4 pitches, Railroad 3 and GP Stadium 1, so athletes split 3:1 (Rizwan, 21 Oct). */
-      var parts = (gpCricket && /Railroad|Grand Prairie/.test(venueOf(r, ik, ok)) && /^Cricket/.test(String(r.sport || ""))) ? [["Railroad Park", 3 / 4], ["Grand Prairie Cricket Stadium", 1 / 4]] : [[venueOf(r, ik, ok), 1]];
+      /* O2: cricket (Hardball + Tapeball) plays across 4 pitches, Railroad 3 and Lake Park 1, so athletes split 3:1 (Rizwan, 21 Oct). */
+      var parts = (lkCricket && /Railroad|Lake Park/.test(venueOf(r, ik, ok)) && /^Cricket/.test(String(r.sport || "")) ? [["Railroad Park", 3 / 4], ["Lake Park", 1 / 4]] : [[venueOf(r, ik, ok), 1]];
       parts.forEach(function(pt){ var v = pt[0], q = p * pt[1];
         if (!G[v]) { G[v] = { name: v, people: 0, sports: {} }; order.push(v); }
         G[v].people += q; G[v].sports[sp] = (G[v].sports[sp] || 0) + q; });
