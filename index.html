@@ -1284,6 +1284,37 @@ function lineCost(l, rate){ if (!rate) return null; let tot = 0, any = false;
  if (rate.model === 'package') return num(rate.rate); return (any ? tot : 0) + num(rate.fixed); }
 /* Budget categories by vertical. Rentals has no single vertical — it is a shared line, so anyone with budget access sees it. */
 const CAT_VERT = { food:'Food & Beverage', hotels:'Hotels & Accommodations', signage:'Equipment & Signage', transportation:'Transportation', venues:'Venues' };
+/* Food breakdown matrix (Budget tab): dollars by day and meal, from the same
+   live foodCalc()/foodPlanCalc() figures the Food tab and the Food total use.
+   Simple on purpose — dollars only, no per-venue rows, no vendor columns,
+   no serving counts. Plan basis sums the venue-plan rows; grid basis sums
+   the whole-Games grid cells. Goodie bags are one per hotel guest, not
+   served by day, so they sit in the Total row only. */
+function foodBudgetMatrixHTML(fc){
+ const planBasis = fc.plan != null, fp = planBasis ? foodPlanCalc() : null, meals = fc.meals;
+ const seen = {}, days = fc.days.map(d => ({ key:d.key, label:d.label, order:num(d.order) }));
+ days.forEach(d => seen[d.key] = 1);
+ if (fp) fp.venues.forEach(v => v.rows.forEach(r => { if (r.d && !seen[r.d.key]) { seen[r.d.key] = 1; days.push({ key:r.d.key, label:r.d.label, order:num(r.d.order) }); } }));
+ if (!seen.wed) { days.push({ key:'wed', label:'Wed 24 Mar', order:-1 }); seen.wed = 1; }
+ if (!seen.mon) { days.push({ key:'mon', label:'Mon 29 Mar', order:99 }); seen.mon = 1; }
+ days.sort((a,b) => a.order - b.order);
+ const cell = {};
+ if (planBasis) fp.venues.forEach(v => v.rows.forEach(r => { if (!r.on) return; const k = r.d.key + '_' + r.m.key; cell[k] = (cell[k] || 0) + num(r.cost); }));
+ else fc.days.forEach(d => meals.forEach(m => { const c = fc.cell(d.key, m.key); if (!c.on) return; cell[d.key + '_' + m.key] = fc.covered(c) * m.price; }));
+ const fees = planBasis ? fp.venues.reduce((a,v) => a + num(v.fees), 0) : 0;
+ const scen = planBasis ? 0 : num(fc.scen && fc.scen.cost);
+ const bags = num(fc.bags.cost);
+ const colTot = {}; meals.forEach(m => colTot[m.key] = 0);
+ let mealsTot = 0; const rowTot = {};
+ days.forEach(d => { let t = 0; meals.forEach(m => { const v = num(cell[d.key + '_' + m.key]); t += v; colTot[m.key] += v; }); rowTot[d.key] = t; mealsTot += t; });
+ const grand = mealsTot + fees + scen + bags, mc = v => v ? money(v) : '';
+ let h = '<div class="card"><h2>Food breakdown</h2><p class="hint">' + esc(foodTotalSub(fc)) + ' · ' + (planBasis ? 'venue plan' : 'whole-Games grid') + ' basis. Goodie bags are one per hotel guest, not served by day.</p><div class="tw"><table><thead><tr><th>Day</th>' + meals.map(m => '<th class="n">' + esc(m.label) + '</th>').join('') + '<th class="n">Goodie bags</th><th class="n">Total</th></tr></thead><tbody>'
+  + days.map(d => '<tr><td><b>' + esc(d.label) + '</b></td>' + meals.map(m => '<td class="n">' + mc(cell[d.key + '_' + m.key]) + '</td>').join('') + '<td class="n"></td><td class="n"><b>' + mc(rowTot[d.key]) + '</b></td></tr>').join('');
+ if (fees) h += '<tr><td>Venue fees</td>' + meals.map(() => '<td class="n"></td>').join('') + '<td class="n"></td><td class="n"><b>' + money(fees) + '</b></td></tr>';
+ if (scen) h += '<tr><td>Early cricket days</td>' + meals.map(() => '<td class="n"></td>').join('') + '<td class="n"></td><td class="n"><b>' + money(scen) + '</b></td></tr>';
+ h += '<tr class="tot"><td>Total</td>' + meals.map(m => '<td class="n">' + mc(colTot[m.key]) + '</td>').join('') + '<td class="n">' + mc(bags) + '</td><td class="n">' + money(grand) + '</td></tr></tbody></table></div></div>';
+ return h;
+}
 RENDER.budget = () => { $('#topR').innerHTML = lockBtn();
  if (!unlocked()) { $('#view').innerHTML = pinHTML('Budget numbers are hidden'); pinBind(); return; }
  const B = S.budget || {}, scope = budgetScope(), inScope = k => scope === 'all' || !CAT_VERT[k] || CAT_VERT[k] === scope,
@@ -1298,6 +1329,7 @@ RENDER.budget = () => { $('#topR').innerHTML = lockBtn();
  const lines = CMLines(), rates = scRates(), vrows = lines.map(l => ({ l, r:rates[l._id], cost:lineCostM(l, rates[l._id]) })), vtot = vrows.reduce((a,x) => a + num(x.cost), 0);
  let h = scNote() + '<div class="kpis"><div class="kpi"><span>Budget total</span><b>' + money(total) + '</b><small>' + inc.length + ' categories in budget' + (scope === 'all' ? '' : ' · ' + esc(scope) + ' only') + '</small></div>' + (showGrid ? '<div class="kpi"><span>Venue cost grid</span><b>' + money(vtot) + '</b><small>from courts and hours</small></div>' : '') + (showFood ? '<div class="kpi"><span>Food</span><b>' + money(fc.total) + '</b><small>' + (fc.plan != null ? 'from the venue food plan' : 'live from the food grid' + (fc.scen && fc.scen.cost ? ' + ' + money(fc.scen.cost) + ' early cricket days' : '')) + '</small></div>' : '') + '<div class="kpi"><span>Per athlete</span><b>' + money(total / Math.max(1, engine().total.athletes)) + '</b><small>' + nf(engine().total.athletes) + ' athletes</small></div></div>';
  h += '<div class="card"><h2>Categories</h2><div class="tw"><table><thead><tr><th>Category</th><th>How it is set</th><th class="n">Amount</th><th>Basis</th></tr></thead><tbody>' + cats.map(([k,c]) => '<tr' + (canEdit() && c.mode === 'manual' ? ' class="cl" data-open="bcat|' + esc(k) + '"' : '') + '><td><b>' + esc(c.label || k) + '</b>' + (c.placeholder ? ' <span class="pill warn">Placeholder</span>' : '') + '</td><td>' + esc(c.mode || '') + '</td><td class="n">' + (c.mode === 'excluded' ? '<small>not in budget</small>' : money(amt(k, c))) + '</td><td class="sm">' + esc(c.basis || '') + '</td></tr>').join('') + '<tr class="tot"><td colspan="2">Total</td><td class="n">' + money(total) + '</td><td></td></tr></tbody></table></div>' + (B.methodology ? '<p class="hint" style="margin-top:8px">' + esc(B.methodology) + '</p>' : '') + '</div>';
+ if (showFood) h += foodBudgetMatrixHTML(fc);
  const sites = {}; vrows.forEach(x => (sites[x.l.site] = sites[x.l.site] || []).push(x));
  if (showGrid) h += '<div class="card"><h2>Venue cost grid</h2><p class="hint">Cost per line from the courts and hours set on Courts and hours. Contract hours come from the Hours matrix on Venues when entered — a line marked "hours not yet in the matrix" still prices off its line hours. Locked lines follow the signed contract.</p><div class="tw"><table><thead><tr><th>Line</th><th>Rate</th><th class="n">Unit-hours</th><th class="n">Cost</th><th class="n">Per athlete</th></tr></thead><tbody>'
   + Object.entries(sites).map(([s, xs]) => { const p = venuePeople(s), st = xs.reduce((a,x) => a + num(x.cost), 0); return '<tr class="tot"><td colspan="3">' + esc(s) + (p ? ' · ' + nf(p.athletes) + ' athletes' : '') + '</td><td class="n">' + money(st) + '</td><td class="n">' + (p && p.athletes ? money(st / p.athletes) : '') + '</td></tr>'
@@ -1529,7 +1561,7 @@ const AIRPORTS = [ { _id:'apt-dfw', name:'DFW International Airport', kind:'Airp
 const PKIND = { Venue:'#1f6f5c', Hotel:'#b07a1a', Jamatkhana:'#5b4aa0', Airport:'#b42318', Hub:'#0b1f3a' };
 function placesAll(){
  const out = [], ll = x => isFinite(parseFloat(x.lat)) && isFinite(parseFloat(x.lng));
- ents(S.venues).forEach(([k, v]) => { if (!v || !v.name || v.archived) return; const hub = /command centre|hub hotel/i.test(v.name); out.push({ _id:'v|' + k, src:'venues/' + k, name:v.name, kind:hub ? 'Hub' : 'Venue', lat:v.lat, lng:v.lng, address:v.address || v.location || '', has:ll(v), sub:vStage(v) }); });
+ ents(S.venues).forEach(([k, v]) => { if (!v || !v.name || v.archived) return; const hub = /command centre|hub hotel/i.test(v.name); out.push({ _id:'v|' + k, src:'venues/' + k, name:v.name, status:v.status || '', kind:hub ? 'Hub' : 'Venue', lat:v.lat, lng:v.lng, address:v.address || v.location || '', has:ll(v), sub:vStage(v) }); });
  ents(S.hotels).forEach(([k, h]) => { if (!h || !h.name || h.archived || /^(CLOSED|ON HOLD)/i.test(h.name)) return; out.push({ _id:'h|' + k, src:'hotels/' + k, name:h.name, kind:'Hotel', lat:h.lat, lng:h.lng, address:h.address || '', has:ll(h), sub:(h.blockSize ? h.blockSize + ' rooms' : '') + (h.cluster ? ' · ' + h.cluster : '') }); });
  ents(S.jk).forEach(([k, j]) => { if (!j || !j.name) return; out.push({ _id:'j|' + k, src:'jamatkhanas/' + k, name:j.name, kind:'Jamatkhana', lat:j.lat, lng:j.lng, address:j.address || j.city || '', has:ll(j), sub:j.confirmed === 'Yes' ? 'Confirmed' : 'Not confirmed' }); });
  AIRPORTS.forEach(a => out.push(Object.assign({ has:true, sub:'Arrivals' }, a)));
@@ -1588,14 +1620,17 @@ async function fillV2V(o, list){
 }
 RENDER.map = () => {
  const all = placesAll(), located = all.filter(p => p.has), missing = all.filter(p => !p.has && p.address && !/^(N\/A|TBD)/i.test(p.address));
- const venues = located.filter(p => p._id.slice(0, 2) === 'v|'), vMissing = all.filter(p => p._id.slice(0, 2) === 'v|' && !p.has), v2vDef = v2vDefault(venues);
+ const venues = located.filter(p => p._id.slice(0, 2) === 'v|' && p.status === 'Confirmed'), vMissing = all.filter(p => p._id.slice(0, 2) === 'v|' && !p.has && p.status === 'Confirmed'), v2vDef = v2vDefault(venues);
+ const v2vCaveats = [];
+ if (venues.some(p => /agreement/i.test(p.name || ''))) v2vCaveats.push('the Lewisville agreement record is pinned at the city centre');
+ if (venues.some(p => /command centre/i.test(p.name || '')) && venues.some(p => /conference/i.test(p.name || ''))) v2vCaveats.push('the Command Centre shares the Silverlake pin (0 mi between them)');
  fstate('map', {}); const shown = FS.map.kinds || Object.keys(PKIND); const vis = located.filter(p => shown.includes(p.kind));
  const origin = (MAPO && located.find(p => p._id === MAPO)) || mapDefaultOrigin(located);
  if (canEdit() && missing.length) $('#topR').innerHTML = '<button class="btn" id="geoBtn" type="button">Locate ' + missing.length + ' missing</button>';
  $('#view').innerHTML = '<div class="seg chips" style="margin-bottom:12px">' + Object.keys(PKIND).map(k => '<button type="button" class="' + (shown.includes(k) ? 'on' : '') + '" data-mk="' + k + '"><span class="dot" style="background:' + PKIND[k] + '"></span>' + k + ' · ' + located.filter(p => p.kind === k).length + '</button>').join('') + '</div>'
   + '<div class="card" style="padding:0;overflow:hidden"><div id="lmap" style="height:460px"></div></div>'
   + '<div class="card"><div class="ch">Travel times<span class="sp sm" id="dtNote">Driving, from the selected place</span></div><p class="hint">From <select id="dtFrom">' + located.map(p => '<option value="' + esc(p._id) + '"' + (origin && p._id === origin._id ? ' selected' : '') + '>' + esc(p.kind + ' · ' + p.name) + '</option>').join('') + '</select></p><div class="tw"><table><thead><tr><th>To</th><th>Type</th><th class="n">Drive</th><th class="n">Miles</th><th></th></tr></thead><tbody id="dtBody"><tr><td colspan="5" class="sm">Working out drive times…</td></tr></tbody></table></div></div>'
-   + '<div class="card"><div class="ch">Venue-to-venue distances<span class="sp sm" id="v2vNote">Driving, between venues</span></div><p class="hint">From <select id="v2vFrom">' + venues.map(p => '<option value="' + esc(p._id) + '"' + ((V2VO ? p._id === V2VO : v2vDef && p._id === v2vDef._id) ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select> · every other venue, nearest first. Distances use each venue\'s pinned location: the Lewisville agreement record is pinned at the city centre, and the Command Centre shares the Silverlake pin (0 mi between them).' + (vMissing.length ? ' No coordinates yet: ' + vMissing.map(p => esc(p.name)).join(', ') + '.' : '') + '</p><div class="tw"><table><thead><tr><th>To</th><th class="n">Drive</th><th class="n">Miles</th><th></th></tr></thead><tbody id="v2vBody"><tr><td colspan="4" class="sm">Working out distances…</td></tr></tbody></table></div></div>'
+   + '<div class="card"><div class="ch">Venue-to-venue distances<span class="sp sm" id="v2vNote">Driving, between venues</span></div><p class="hint">From <select id="v2vFrom">' + venues.map(p => '<option value="' + esc(p._id) + '"' + ((V2VO ? p._id === V2VO : v2vDef && p._id === v2vDef._id) ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select> · every other confirmed venue, nearest first.' + (v2vCaveats.length ? ' Distances use each venue\'s pinned location: ' + v2vCaveats.join('; ') + '.' : '') + (vMissing.length ? ' No coordinates yet: ' + vMissing.map(p => esc(p.name)).join(', ') + '.' : '') + '</p><div class="tw"><table><thead><tr><th>To</th><th class="n">Drive</th><th class="n">Miles</th><th></th></tr></thead><tbody id="v2vBody"><tr><td colspan="4" class="sm">Working out distances…</td></tr></tbody></table></div></div>'
   + (missing.length ? '<div class="card"><div class="ch">Not on the map yet<span class="sp sm">' + missing.length + '</span></div><div class="list">' + missing.map(p => '<a class="it" href="' + gmPlace(p) + '" target="_blank" rel="noopener"><div class="t">' + esc(p.name) + '</div><div class="m" style="padding-left:0">' + esc(p.kind + ' · ' + p.address) + '</div></a>').join('') + '</div></div>' : '');
  $$('#view [data-mk]').forEach(b => b.onclick = () => { const k = b.dataset.mk, s = new Set(shown); s.has(k) ? s.delete(k) : s.add(k); FS.map.kinds = [...s]; fsave('map'); route(true); });
  const gb = $('#geoBtn'); if (gb) gb.onclick = async () => { gb.disabled = true; let n = 0;
