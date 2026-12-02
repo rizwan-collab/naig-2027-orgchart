@@ -27,6 +27,8 @@ a{color:var(--info)}
 #nav .grp{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#8d9cb3;padding:12px 10px 4px}
 #nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;color:#e9edf3;text-decoration:none;cursor:pointer;font-size:14px}
 #nav a:hover{background:rgba(255,255,255,.07)}
+.homeSimple .hfx{display:none!important}.stG{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px}.stB{border:1px solid var(--line,rgba(128,128,128,.25));border-top:4px solid;border-radius:10px;padding:12px 14px}.stT{font-weight:700;font-size:15px}.stB ul{margin:8px 0 0;padding-left:18px;font-size:13.5px;line-height:1.5}.stB li{margin:0 0 4px}
+#nav .navMore summary{cursor:pointer;list-style:none}#nav .navMore summary::-webkit-details-marker{display:none}#nav .navMore summary::after{content:' ▸'}#nav .navMore[open] summary::after{content:' ▾'}
 #nav a.on{background:rgba(199,154,59,.18);color:#fff;box-shadow:inset 3px 0 0 var(--gold);font-weight:600}
 #nav .bd{font-size:11px;min-width:20px;text-align:center;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.12);font-weight:600}
 #nav .bd.bad{background:#b3261e;color:#fff}#nav .bd.warn{background:#b07a1a;color:#fff}
@@ -707,9 +709,9 @@ const PAGES = [
  { k:'tasks', label:'Tasks', tab:'tasks', title:'Tasks', sub:() => 'Every task, with filters. Done and cancelled items are hidden unless you turn them on.', badge:() => { const n = taskList().filter(t => ['overdue','blocked'].includes(bucket(t))).length; return n ? [n,'bad'] : null; } },
  { id:'pmo', label:'PMO weekly sync', tab:'tasks', tiers:['admin','core','lead'], href:'pmo.html' },   // link-only entry: no k, so the router never tries to render it
  { k:'plan', label:'Milestones', tab:'plan', title:'Milestones', sub:() => 'Project plan milestones by phase and department.' },
- { k:'gantt', label:'Gantt', tab:'plan', title:'Gantt', sub:() => 'Every task and milestone on one timeline, with owners, progress and dependencies.' },
- { k:'raid', label:'RAID log', tab:'plan', title:'RAID log', sub:() => 'Risks, actions, issues and decisions, each with an owner and a date.' },
- { k:'raci', label:'RACI', tab:'plan', title:'RACI', sub:() => 'Who is Responsible, Accountable, Consulted and Informed for each workstream.' },
+ { k:'gantt', more:true, label:'Gantt', tab:'plan', title:'Gantt', sub:() => 'Every task and milestone on one timeline, with owners, progress and dependencies.' },
+ { k:'raid', more:true, label:'RAID log', tab:'plan', title:'RAID log', sub:() => 'Risks, actions, issues and decisions, each with an owner and a date.' },
+ { k:'raci', more:true, label:'RACI', tab:'plan', title:'RACI', sub:() => 'Who is Responsible, Accountable, Consulted and Informed for each workstream.' },
  { g:'Games' },
  { k:'venues', label:'Venues', tab:'venues', title:'Venues', sub:() => 'Active venues by stage, with the people split at each one.', badge:() => [arr(S.venues).filter(v => !v.archived && v.name).length] },
  { k:'program', label:'Sports and slots', tab:'sports', title:'Sports and slots', sub:() => 'The slot sheet: every event, its venue and slots. Headcount comes from here.' },
@@ -728,23 +730,27 @@ const PAGES = [
  { g:'Money' },
  { k:'budget', label:'Budget', tab:'budget', title:'Budget', sub:() => 'Categories, venue costs and vendors. Numbers stay hidden until you show them.' },
  { g:'Reference' },
- { k:'docs', label:'Documents', tab:'docs', title:'Documents', sub:() => 'Contracts, proposals and plans, linked to Drive.' },
- { k:'drive', label:'Decks and Drive', tab:'docs', title:'Decks and Drive', sub:() => 'Decks, rules, plans and notes from the team Drive. Click to open in Drive.' },
+ { k:'docs', more:true, label:'Documents', tab:'docs', title:'Documents', sub:() => 'Contracts, proposals and plans, linked to Drive.' },
+ { k:'drive', more:true, label:'Decks and Drive', tab:'docs', title:'Decks and Drive', sub:() => 'Decks, rules, plans and notes from the team Drive. Click to open in Drive.' },
  { k:'deck', label:'Meeting decks', tab:'docs', title:'Meeting decks', sub:() => 'Review meeting decks in the hub. Share the link with anyone who has hub access.' },
  { k:'people', label:'People and org chart', tab:'orgchart', title:'People and org chart', sub:() => 'The directory and who reports to whom.' },
- { k:'rnr', label:'Roles and duties', tab:'orgchart', title:'Roles and duties', sub:() => 'What each role owns in every vertical, who it escalates to, and time needed.' },
+ { k:'rnr', more:true, label:'Roles and duties', tab:'orgchart', title:'Roles and duties', sub:() => 'What each role owns in every vertical, who it escalates to, and time needed.' },
  { k:'access', label:'Access', tab:'orgchart', manage:true, title:'Access', sub:() => 'Who can see and edit what, and pending requests.', badge:() => { const n = arr(S.accessRequests).filter(r => r.status === 'pending').length; return n ? [n,'bad'] : null; } },
- { k:'briefs', label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.' },
- { k:'log', label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.' }
+ { k:'briefs', more:true, label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.' },
+ { k:'log', more:true, label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.' }
 ];
 const pageOf = k => PAGES.find(p => p.k === k);
 function allowed(p){ if (!p.tab || !S.perms) return true; if (p.tiers && !p.tiers.includes(S.perms.tier)) return false; if (p.manage && !S.perms.manage) return false; const t = S.perms.tabs; return t.has(p.tab) || (p.tab === 'sports' && t.has('venues')) || (p.alt && t.has(p.alt)); }
 let cur = 'home';
-function buildNav(){ let h = '', g = null;
- PAGES.forEach(p => { if (p.g) { g = p.g; return; } if (!allowed(p)) return; if (g) { h += '<div class="grp">' + g + '</div>'; g = null; }
-  if (p.href) { h += '<a href="' + p.href + '">' + esc(p.label) + ' ↗</a>'; return; }
-  const b = p.badge && p.badge(); h += '<a data-k="' + p.k + '" class="' + (p.k === cur ? 'on' : '') + '">' + esc(p.label) + (b ? '<span class="bd ' + (b[1] || '') + '">' + b[0] + '</span>' : '') + '</a>'; });
- $('#nav').innerHTML = h; }
+let NAVMORE = false;
+function buildNav(){ let h = '', g = null, mh = '', mOn = false;
+ PAGES.forEach(p => { if (p.g) { g = p.g; return; } if (!allowed(p)) return;
+  const b = p.badge && p.badge(), a = p.href ? '<a href="' + p.href + '">' + esc(p.label) + ' ↗</a>' : '<a data-k="' + p.k + '" class="' + (p.k === cur ? 'on' : '') + '">' + esc(p.label) + (b ? '<span class="bd ' + (b[1] || '') + '">' + b[0] + '</span>' : '') + '</a>';
+  if (p.more) { mh += a; if (p.k === cur) mOn = true; return; }
+  if (g) { h += '<div class="grp">' + g + '</div>'; g = null; } h += a; });
+ /* Less-used pages (flagged more:true in PAGES) sit in a collapsed More group so the main menu stays short. */
+ if (mh) h += '<details class="navMore"' + (mOn || NAVMORE ? ' open' : '') + '><summary class="grp">More</summary>' + mh + '</details>';
+ $('#nav').innerHTML = h; const dm = $('#nav details'); if (dm) dm.ontoggle = () => { NAVMORE = dm.open; }; }
 $('#nav').onclick = e => { const a = e.target.closest('a[data-k]'); if (!a) return; go(a.dataset.k); $('#side').classList.remove('open'); };
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 const LEGACY = { dashboard:'home', orgchart:'people', sports:'program', brief:'briefs', changelog:'log', m2m:'days', vendors:'intake', transport:'transport', plan:'plan', tasks:'tasks', venues:'venues', hotels:'hotels', docs:'docs', budget:'budget', scope:'scope', food:'food' };
@@ -1580,6 +1586,7 @@ RENDER.deck = () => {
 };
 
 window.__goDeck = () => go('deck');
+
 /* ══════════ MAP AND TRAVEL ══════════ */
 const AIRPORTS = [ { _id:'apt-dfw', name:'DFW International Airport', kind:'Airport', lat:32.8998, lng:-97.0403, address:'2400 Aviation Dr, DFW Airport, TX 75261' }, { _id:'apt-dal', name:'Dallas Love Field', kind:'Airport', lat:32.8471, lng:-96.8518, address:'8008 Herb Kelleher Way, Dallas, TX 75235' } ];
 const PKIND = { Venue:'#1f6f5c', Hotel:'#b07a1a', Jamatkhana:'#5b4aa0', Airport:'#b42318', Hub:'#0b1f3a' };
@@ -2567,6 +2574,26 @@ function weeklyOpen(){ const wk = wkKey(), areas = rdAreas(), W = (S.plan.weekly
  $('#wkSave').onclick = async () => { if (!rag) { toast('Pick green, amber or red.'); return; } const a = $('#wkA').value; if (await save('plan/weekly/' + wk + '/' + a.replace(/[.#$\/\[\]]/g, '_'), { area:a, rag, note:$('#wkN').value.trim(), by:me(), at:Date.now() }, 'status', a, 'Weekly status: ' + rag)) closeDrawer(); };
 }
 { const _home = RENDER.home; RENDER.home = (...a) => { const r = _home(...a); try { const v = $('#view'); if (v && !$('#wkCard')) { const d = document.createElement('div'); d.innerHTML = weeklyCard(); const kp = v.querySelector('.kpis'); if (kp && kp.nextSibling) v.insertBefore(d.firstChild, kp.nextSibling); else v.appendChild(d.firstChild); $('#wkUpd') && ($('#wkUpd').onclick = weeklyOpen); } } catch(e) { console.warn('[hub] weekly card', e); } try { const v = $('#view'); if (v && !$('#vnCard')) { const d2 = document.createElement('div'); d2.innerHTML = venuesGlance(); const wkEl = v.querySelector('#wkCard'); if (wkEl) { if (wkEl.nextSibling) v.insertBefore(d2.firstChild, wkEl.nextSibling); else v.appendChild(d2.firstChild); } else { const kp2 = v.querySelector('.kpis'); if (kp2 && kp2.nextSibling) v.insertBefore(d2.firstChild, kp2.nextSibling); else v.appendChild(d2.firstChild); } } } catch(e) { console.warn('[hub] venues card', e); } try { const v = $('#view'); if (v && !$('#m2mCard')) { const d3 = document.createElement('div'); d3.innerHTML = m2mToday(); const vnEl = v.querySelector('#vnCard'); if (vnEl) { if (vnEl.nextSibling) v.insertBefore(d3.firstChild, vnEl.nextSibling); else v.appendChild(d3.firstChild); } else { const wkEl2 = v.querySelector('#wkCard'); if (wkEl2) { if (wkEl2.nextSibling) v.insertBefore(d3.firstChild, wkEl2.nextSibling); else v.appendChild(d3.firstChild); } else { const kp3 = v.querySelector('.kpis'); if (kp3 && kp3.nextSibling) v.insertBefore(d3.firstChild, kp3.nextSibling); else v.appendChild(d3.firstChild); } } } } catch(e) { console.warn('[hub] m2m card', e); } return r; }; }
+/* Today, simple view (default): four headline tiles, the Logistics status boxes, your tasks, venues and the run sheet.
+   Everything else on Today (other tiles, weekly area status, needs attention, progress, workload, review) is hidden until
+   "Show the full dashboard" is clicked; the choice is remembered in this browser. Status text comes from
+   settings/decks/toronto-logistics/statusBoxes, the same content as the deck's status slide. No money here. */
+{ const _hs = RENDER.home; let HOMEFULL = false; try { HOMEFULL = localStorage.getItem('hubHomeFull') === '1'; } catch(e) {}
+  RENDER.home = (...a) => { const r = _hs(...a); try { const v = $('#view'); if (!v || $('#stCard')) return r;
+    const dk = (S.decks || {})['toronto-logistics'] || {}, boxes = arr(dk.statusBoxes);
+    if (boxes.length) { const el = document.createElement('div');
+      el.innerHTML = '<div class="card" id="stCard"><div class="vdHead"><h2>Logistics status</h2><a class="btn" href="?tab=deck&deck=toronto-logistics">Open the deck →</a></div><div class="stG">' + boxes.map(b => '<div class="stB" style="border-top-color:' + esc(b.color || '#1F3A5F') + '"><div class="stT">' + esc(b.title || '') + '</div><ul>' + arr(b.items).map(x => '<li><b>' + esc(x[0] || '') + '</b> ' + esc(x[1] || '') + '</li>').join('') + '</ul></div>').join('') + '</div></div>';
+      const kp = v.querySelector('.kpis'); if (kp && kp.nextSibling) v.insertBefore(el.firstChild, kp.nextSibling); else v.insertBefore(el.firstChild, v.firstChild); }
+    const mine = [...v.querySelectorAll('.row > .card')].find(c => /^On you/.test(c.textContent.trim()));
+    if (mine && $('#stCard')) { mine.id = 'mineCard'; const st = $('#stCard'); v.insertBefore(mine, st.nextSibling); }
+    const keepTiles = ['Open tasks', 'Need attention', 'Venues confirmed', 'Athletes'];
+    const apply = () => { v.classList.toggle('homeSimple', !HOMEFULL);
+      $$('.kpis .kpi', v).forEach(k => { const t = (k.querySelector('span') || {}).textContent || ''; k.classList.toggle('hfx', !keepTiles.includes(t.trim())); });
+      [...v.children].forEach(c => { if (c.id === 'wkCard' || c.classList.contains('row') || c.classList.contains('row3')) c.classList.add('hfx'); });
+      const b = $('#homeTog'); if (b) b.textContent = HOMEFULL ? 'Show the simple view' : 'Show the full dashboard'; };
+    const tg = document.createElement('div'); tg.className = 'vdAct'; tg.innerHTML = '<button class="btn" id="homeTog" type="button"></button>'; v.appendChild(tg);
+    $('#homeTog').onclick = () => { HOMEFULL = !HOMEFULL; try { localStorage.setItem('hubHomeFull', HOMEFULL ? '1' : '0'); } catch(e) {} apply(); };
+    apply(); } catch(e) { console.warn('[hub] simple home', e); } return r; }; }
 
 /* ══════════ theme, boot ══════════ */
 const root = document.documentElement;
