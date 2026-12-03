@@ -452,6 +452,16 @@ function permsFor(p){ const ov = ((S.access||{}).overrides||{})[p.id] || {}; con
  /* Vertical scope: admin/core and anyone given 'all' see the whole budget; everyone else sees only their own vertical. */
  const budgetScope = (tier === 'admin' || tier === 'core' || ov.budgetScope === 'all') ? 'all' : (p.vertical || '');
  return { tabs:new Set(tabs), edit: typeof ov.edit === 'boolean' ? ov.edit : b.edit, tier, manage: !!b.manage, budget, budgetScope }; }
+/* Allow list (Dec 2026): the database rules let only Directory emails into the private area. Admin and Core sessions
+   keep naig2027/allow in step with the Directory: email (dots as commas) -> tier. Never wipes on a thin or failed load. */
+const allowKey = e => { e = String(e || '').trim().toLowerCase(); return (!e || !/@/.test(e) || /[#$\[\]\/\s]/.test(e)) ? '' : e.replace(/\./g, ','); };
+const allowRank = { admin:4, core:3, lead:2, member:1, viewer:0 };
+function allowWant(){ const w = {}; arr(S.prospects).forEach(p => { if (!p) return; const t = permsFor(p).tier; [p.email].concat(String(p.altEmails || '').split(/[,;\s]+/)).forEach(e => { const k = allowKey(e); if (k && (!(k in w) || (allowRank[t] || 0) > (allowRank[w[k]] || 0))) w[k] = t; }); }); return w; }
+let allowBusy = false;
+function allowSync(){ if (allowBusy || !S.perms || !S.gUser || S.anon || !['admin','core'].includes(S.perms.tier) || !S.allowLoaded || !S.loaded.has('prospects') || !S.loaded.has('access') || S.accessDenied) return;
+ const w = allowWant(), mine = allowKey(S.gUser.email); if (Object.keys(w).length < 5 || !w[mine]) return;
+ const h = S.allow || {}, d = {}; Object.keys(w).forEach(k => { if (h[k] !== w[k]) d[k] = w[k]; }); Object.keys(h).forEach(k => { if (!(k in w)) d[k] = null; });
+ if (!Object.keys(d).length) return; allowBusy = true; fbUpdate(R('allow'), d).catch(e => console.warn('[hub] allow sync refused', e && e.code)).finally(() => { allowBusy = false; }); }
 function resolve(){
  const g = S.gUser, gate = $('#gate');
  if (!g) {
@@ -475,7 +485,7 @@ function resolve(){
   if (S.loaded.has('accessRequests') && !ex) set(R('accessRequests/' + rk), { email:g.email, name:g.name || '', uid:g.uid, requestedAt:Date.now(), status:'pending' }).catch(() => {});
   $('#gateMsg').textContent = ex && ex.status === 'denied' ? 'Access for ' + g.email + ' was not approved. Contact Rizwan.' : 'Signed in as ' + g.email + '. Your access request is with Rizwan. This page opens by itself once you are approved.';
   return; }
- S.user = p; S.perms = permsFor(p); gate.style.display = 'none'; startPrivate();
+ S.user = p; S.perms = permsFor(p); gate.style.display = 'none'; startPrivate(); allowSync();
  document.body.classList.toggle('ro', !S.perms.edit);
  $('#who').textContent = (p.name || g.email) + ' · ' + S.perms.tier;
  $('#outBtn').textContent = 'Sign out';
@@ -506,6 +516,7 @@ $('#outBtn').onclick = () => { if (S.anon) { $('#gate').style.display = 'grid'; 
    would deny. Idempotent — resolve() runs on every auth/data change. */
 let privStarted = false;
 function startPrivate(){ if (privStarted || !S.gUser || S.anon) return; privStarted = true;
+ if (['admin','core'].includes(S.perms && S.perms.tier)) onValue(R('allow'), s => { S.allow = s.val() || {}; S.allowLoaded = true; allowSync(); }, e => console.warn('[hub] allow list refused', e && e.code));
  onValue(R('private/overlay'), s => { S.ov = s.val() || {}; ovReapply(); ENG.dirty = true; rerender('overlay'); }, e => console.warn('[hub] private overlay refused', e && e.code));
  onValue(R('private/dob'), s => { S.privDob = s.val() || {}; ENG.dirty = true; rerender('privDob'); }, e => console.warn('[hub] private dob refused', e && e.code));
  onValue(R('private/foodPrices'), s => { S.privFood = s.val() || {}; ENG.dirty = true; rerender('privFood'); }, e => console.warn('[hub] private food prices refused', e && e.code)); }
@@ -517,7 +528,7 @@ function startData(){
  Object.entries(PATHS).forEach(([k, p]) => onValue(R(p), s => { S._pub[k] = s.val() || {}; S[k] = ovView(k); S.loaded.add(k);
   if (k === 'tasks') window._tasksData = S.tasks; if (k === 'venues') window._venuesData = S.venues;
   if (k === 'prospects' || k === 'access' || k === 'accessRequests') resolve(); ENG.dirty = true; rerender(k); },
-  e => { S.loaded.add(k); console.warn('[hub] read refused', p, e && e.code); if (k === 'prospects') { $('#gate').style.display = 'grid'; $('#gateMsg').textContent = 'Signed in as ' + ((S.gUser && S.gUser.email) || (S.anon ? 'Guest view' : '')) + ', but the hub could not read the Directory (' + ((e && e.code) || 'denied') + '). Contact Rizwan.'; $('#outBtn') && ($('#gateBtn').hidden = true); } }));
+  e => { S.loaded.add(k); if (k === 'access') S.accessDenied = true; console.warn('[hub] read refused', p, e && e.code); if (k === 'prospects') { $('#gate').style.display = 'grid'; $('#gateMsg').textContent = 'Signed in as ' + ((S.gUser && S.gUser.email) || (S.anon ? 'Guest view' : '')) + ', but the hub could not read the Directory (' + ((e && e.code) || 'denied') + '). Contact Rizwan.'; $('#outBtn') && ($('#gateBtn').hidden = true); } }));
  ['2027-03-24','2027-03-25','2027-03-26','2027-03-27','2027-03-28','2027-03-29'].forEach(d => onValue(R('m2m/' + d), s => { S._pubM[d] = s.val() || {}; S.m2m[d] = ovMerge(S._pubM[d], ovAt('m2m/' + d), ['m2m', d]) || {}; rerender('m2m'); }, () => {}));
  setInterval(backgroundJobs, 5000);
  onValue(ref(db, '.info/connected'), s => { const on = s.val() !== false; S.live = on; const el = $('#liveDot'); if (el) el.innerHTML = on ? '<span style="color:#4cc79a">●</span> Live, synced' : '<span style="color:#ff8a80">●</span> Offline, changes will sync when back'; }, () => {});
