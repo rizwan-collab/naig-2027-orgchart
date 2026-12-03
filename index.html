@@ -2588,6 +2588,12 @@ function weeklyOpen(){ const wk = wkKey(), areas = rdAreas(), W = (S.plan.weekly
       const kp = v.querySelector('.kpis'); if (kp && kp.nextSibling) v.insertBefore(el.firstChild, kp.nextSibling); else v.insertBefore(el.firstChild, v.firstChild); }
     const mine = [...v.querySelectorAll('.row > .card')].find(c => /^On you/.test(c.textContent.trim()));
     if (mine && $('#stCard')) { mine.id = 'mineCard'; const st = $('#stCard'); v.insertBefore(mine, st.nextSibling); }
+    /* Birthdays: name and day only, never the year. Shown to signed-in team members so they can wish each other. */
+    if (S.gUser && !S.anon && !$('#bdCard')) { const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+      const up = PList().filter(p => p && p.name && !isTbdP(p) && !outsideLogistics(p)).map(p => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dobOf(p) || '')); if (!m) return null; let d = new Date(t0.getFullYear(), +m[2] - 1, +m[3], 12); if (d < t0) d = new Date(t0.getFullYear() + 1, +m[2] - 1, +m[3], 12); return { name:p.name, d, days:Math.round((d - t0) / 864e5) }; }).filter(x => x && x.days <= 30).sort((x, y) => x.days - y.days);
+      if (up.length) { const el = document.createElement('div');
+        el.innerHTML = '<div class="card" id="bdCard"><h2>Birthdays</h2><p class="hint">Coming up in the next 30 days. Send them a wish.</p>' + up.map(x => '<div class="al" style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)"><b>' + esc(x.name) + '</b><span>' + (x.days === 0 ? '<span class="pill good">Today</span> ' : x.days === 1 ? '<span class="pill info">Tomorrow</span> ' : '') + x.d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }) + '</span></div>').join('') + '</div>';
+        const anchor = $('#mineCard') || $('#stCard'); if (anchor && anchor.nextSibling) v.insertBefore(el.firstChild, anchor.nextSibling); else v.appendChild(el.firstChild); } }
     const keepTiles = ['Open tasks', 'Need attention', 'Venues confirmed', 'Athletes'];
     const apply = () => { v.classList.toggle('homeSimple', !HOMEFULL);
       $$('.kpis .kpi', v).forEach(k => { const t = (k.querySelector('span') || {}).textContent || ''; k.classList.toggle('hfx', !keepTiles.includes(t.trim())); });
