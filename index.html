@@ -286,6 +286,12 @@ body.fpPrinting .fpPrintHead{display:flex;justify-content:space-between;font-siz
 @media print{.vdCard{break-inside:avoid;page-break-after:always;box-shadow:none}.vdAct,.gtBar,.kpis{display:none!important}}
 .rdMap td,.rdMap th{text-align:center;width:22%}.rdHeat{font-weight:700;height:38px}.rdHeat.sh{background:var(--badbg)}.rdHeat.sm{background:var(--warnbg)}.rdHeat.sl{background:var(--goodbg)}
 .wkG{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px 18px}.wkR{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.wkOld{opacity:.55}
+.kpis.bdg .kpi{background:var(--panel2);border-color:transparent;box-shadow:none}
+.card.bdg{box-shadow:none}.card.bdg h2{font-size:17px;border-bottom:2px solid var(--navy);padding-bottom:8px;margin-bottom:12px}
+.card.bdg thead th{background:var(--navy);color:#fff;padding:9px 10px}.card.bdg thead th:first-child{border-radius:6px 0 0 0}.card.bdg thead th:last-child{border-radius:0 6px 0 0}
+.card.bdg td{padding:9px 10px;vertical-align:top}.card.bdg td.n{font-weight:700;white-space:nowrap}.card.bdg td.n small{font-weight:400;color:var(--mute)}
+.card.bdg tr.tot td{background:transparent;border-top:2px solid var(--navy);font-size:15px}
+.card.bdg .hint{background:var(--panel2);border-left:4px solid var(--navy);padding:9px 13px;border-radius:0 8px 8px 0;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -2602,6 +2608,38 @@ function weeklyOpen(){ const wk = wkKey(), areas = rdAreas(), W = (S.plan.weekly
     const tg = document.createElement('div'); tg.className = 'vdAct'; tg.innerHTML = '<button class="btn" id="homeTog" type="button"></button>'; v.appendChild(tg);
     $('#homeTog').onclick = () => { HOMEFULL = !HOMEFULL; try { localStorage.setItem('hubHomeFull', HOMEFULL ? '1' : '0'); } catch(e) {} apply(); };
     apply(); } catch(e) { console.warn('[hub] simple home', e); } return r; }; }
+
+/* ══════════ Budget page: clean report look + food derivation (2 Dec 2026) ══════════
+   Display only. Reads the same engines the page already uses (foodPlanCalc, engine);
+   stores nothing. Runs only after the PIN gate has rendered real numbers. */
+{ const _bud = RENDER.budget; RENDER.budget = (...a) => { const r = _bud(...a); try { const v = $('#view'); if (!v || !unlocked() || $('#bdDerive')) return r;
+   [...v.children].forEach(c => { if (c.classList.contains('card') || c.classList.contains('kpis')) c.classList.add('bdg'); });
+   const foodCard = [...v.querySelectorAll('.card')].find(c => /^Food breakdown/.test((c.querySelector('h2') || {}).textContent || ''));
+   if (foodCard) { const fp = foodPlanCalc(), fc = foodCalc(), E = engine(), t = E.total, dayKeys = [], dayLab = {}, byMeal = {};
+    fp.venues.forEach(vn => vn.rows.forEach(rw => { if (!rw.on) return; if (dayKeys.indexOf(rw.d.key) < 0) { dayKeys.push(rw.d.key); dayLab[rw.d.key] = rw.d.label; }
+      const m = byMeal[rw.m.key] = byMeal[rw.m.key] || { label:rw.m.label, order:num(rw.m.order), price:rw.price, mixed:false, n:0, cost:0 }; if (m.price !== rw.price) m.mixed = true; m.n += num(rw.count); m.cost += num(rw.cost); }));
+    const ord = { wed:0, thu:1, fri:2, sat:3, sun:4, mon:5 }; dayKeys.sort((x, y) => (ord[x] == null ? 9 : ord[x]) - (ord[y] == null ? 9 : ord[y]));
+    const mealRows = Object.values(byMeal).sort((x, y) => x.order - y.order), mN = mealRows.reduce((s, m) => s + m.n, 0), mC = mealRows.reduce((s, m) => s + m.cost, 0), bags = fc.bags || {};
+    const dayN = (vn, dk) => vn.rows.reduce((s, rw) => s + (rw.on && rw.d.key === dk ? num(rw.count) : 0), 0), dayM = (vn, dk) => vn.rows.filter(rw => rw.on && rw.d.key === dk).length;
+    const ven = fp.venues.filter(vn => vn.servings > 0), isC = vn => /^central/i.test(String(vn.vk || vn.name || '')), real = ven.filter(vn => !isC(vn)), sumOn = real.reduce((s, vn) => s + num(vn.p && vn.p.onSite), 0), allOn = num(t.athletes) + num(t.coaches) + num(t.chaperones) + num(t.volunteers) + num(t.staff);
+    const th = (x, n) => '<th' + (n ? ' class="n"' : '') + '>' + x + '</th>', td = (x, n) => '<td' + (n ? ' class="n"' : '') + '>' + x + '</td>';
+    let h = '<div class="card bdg" id="bdDerive"><h2>Food: price per serving and servings by meal</h2><p class="hint">Meal cost is servings × price. Prices are planning placeholders until caterers quote.</p><div class="tw"><table><thead><tr>' + th('Meal') + th('Price per serving', 1) + th('Servings', 1) + th('Cost', 1) + '</tr></thead><tbody>'
+      + mealRows.map(m => '<tr>' + td('<b>' + esc(m.label) + '</b>') + td(m.mixed ? 'varies' : money(m.price), 1) + td(nf(m.n), 1) + td(money(m.cost), 1) + '</tr>').join('')
+      + (num(bags.cost) ? '<tr>' + td('<b>Goodie bags</b>') + td(bags.price ? money(bags.price) : '', 1) + td(bags.count ? nf(bags.count) : '', 1) + td(money(bags.cost), 1) + '</tr>' : '')
+      + '<tr class="tot">' + td('Total') + td('', 1) + td(nf(mN), 1) + td(money(mC + num(bags.cost)), 1) + '</tr></tbody></table></div></div>';
+    h += '<div class="card bdg"><h2>Food: where the servings come from</h2><p class="hint">Servings = people on site at the venue × meals served there that day. People on site is the venue’s athletes plus their coaches, chaperones, volunteers and staff.</p><div class="tw"><table><thead><tr>' + th('Venue') + th('Athletes', 1) + th('People on site', 1) + dayKeys.map(dk => th(esc(dayLab[dk]), 1)).join('') + th('Servings', 1) + '</tr></thead><tbody>'
+      + ven.map(vn => '<tr>' + td('<b>' + esc(vn.name) + '</b>') + td(isC(vn) ? '' : nf(num(vn.p && vn.p.athletes)), 1) + td(isC(vn) ? '<small>everyone</small>' : nf(num(vn.p && vn.p.onSite)), 1) + dayKeys.map(dk => { const n = dayN(vn, dk), k = dayM(vn, dk); return td(n ? nf(n) + '<br><small>' + k + ' meal' + (k === 1 ? '' : 's') + '</small>' : '', 1); }).join('') + td(nf(vn.servings), 1) + '</tr>').join('')
+      + '<tr class="tot">' + td('All venues') + td(nf(real.reduce((s, vn) => s + num(vn.p && vn.p.athletes), 0)), 1) + td(nf(sumOn), 1) + dayKeys.map(dk => td(nf(ven.reduce((s, vn) => s + dayN(vn, dk), 0)), 1)).join('') + td(nf(ven.reduce((s, vn) => s + vn.servings, 0)), 1) + '</tr></tbody></table></div>'
+      + (allOn > sumOn ? '<p class="hint" style="margin-top:12px"><b>Gap to note:</b> the venues above feed ' + nf(sumOn) + ' people a day. The other ' + nf(allOn - sumOn) + ' are in the headcount but are not at a venue with planned meals yet.</p>' : '') + '</div>';
+    h += '<div class="card bdg"><h2>Food: assumed headcount</h2><div class="tw"><table><thead><tr>' + th('Group') + th('Count', 1) + th('How the count is set') + '</tr></thead><tbody>'
+      + '<tr>' + td('<b>Athletes</b>') + td(nf(t.athletes), 1) + td('From the slot sheet, adjusted for athletes entered in more than one event') + '</tr>'
+      + '<tr>' + td('<b>Coaches</b>') + td(nf(t.coaches), 1) + td('Per under-18 team') + '</tr>'
+      + '<tr>' + td('<b>Chaperones</b>') + td(nf(t.chaperones), 1) + td('1 per 7 minors') + '</tr>'
+      + '<tr>' + td('<b>Volunteers</b>') + td(nf(t.volunteers), 1) + td('1 per ' + nf(num(t.rules && t.rules.athletesPerVolunteer)) + ' athletes') + '</tr>'
+      + '<tr>' + td('<b>Staff</b>') + td(nf(t.staff), 1) + td('1 per ' + nf(num(t.rules && t.rules.athletesPerStaff)) + ' athletes') + '</tr>'
+      + '<tr class="tot">' + td('People fed on site') + td(nf(allOn), 1) + td('') + '</tr></tbody></table></div></div>';
+    const el = document.createElement('div'); el.innerHTML = h; let after = foodCard; [...el.children].forEach(c => { v.insertBefore(c, after.nextSibling); after = c; }); }
+  } catch(e) { console.warn('[hub] budget report look', e); } return r; }; }
 
 /* ══════════ theme, boot ══════════ */
 const root = document.documentElement;
