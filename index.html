@@ -324,12 +324,63 @@ body.fpPrinting .fpPrintHead{display:flex;justify-content:space-between;font-siz
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, update, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, onValue, update as fbUpdate, set as fbSet } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const app = initializeApp({apiKey:"AIzaSyC16ftKuUYRkwexYYUuk0i5fYsxxVzI_eU",authDomain:"naig-2027.firebaseapp.com",databaseURL:"https://naig-2027-default-rtdb.firebaseio.com",projectId:"naig-2027",storageBucket:"naig-2027.appspot.com",messagingSenderId:"97335869563",appId:"1:97335869563:web:1a15a49205c103333e22de"});
 const db = getDatabase(app), auth = getAuth(app);
 const R = p => ref(db, 'naig2027/' + p);
+/* ══════════ Money overlay (Dec 2026) ══════════
+   Guests (anonymous sessions) can read the public tree, so money must not live there. Money leaves are kept under
+   private/overlay/<same path> (signed-in only, by the database rules) and merged back in memory for signed-in users.
+   Two kinds: (1) whole fields named in MONEY_RULES; (2) any text holding a dollar amount, which stays public with the
+   amount redacted, the full text kept in the overlay as {__t: full, __r: redacted}. Public wins if someone else changed it. */
+const OV = 'private/overlay/';
+const OV_SKIP = /^(private|budget|access|accessRequests|backups|prospects)(\/|$)/;
+const MONEY_RULES = ['venues/*/rentalFee','venues/*/rentalFeeAmount','venues/*/deposit','venues/*/estCost','venues/*/paid','venues/*/priceQuoted','hotels/*/rate','food/assumptions/ratePerPersonPerDay','food/menu/plannedCost','food/openItems/perVenueCosts','headcountModel/foodBudget','settings/scenarios/defs/*/rateAdd','transportation/*/cost'].map(r => r.split('/'));
+const ovSegs = p => String(p == null ? '' : p).split('/').filter(Boolean);
+const ovHit = ps => MONEY_RULES.some(r => r.length <= ps.length && r.every((s, i) => s === '*' || s === ps[i]));
+const ovRec = ps => ps.length > 0 && MONEY_RULES.some(r => r.length >= ps.length && r[ps.length - 1] === '*' && ps.slice(0, -1).every((s, i) => r[i] === '*' || r[i] === s));
+const ovHasAmt = v => typeof v === 'string' && /\$\s?\d/.test(v);
+const ovRedact = v => v.replace(/\$\s?\d[\d,]*(?:\.\d+)?/g, '[amount]');
+const ovAt = p => ovSegs(p).reduce((o, s) => (o && typeof o === 'object') ? o[s] : undefined, S.ov);
+function ovStrip(ps, val){
+ const pub = Array.isArray(val) ? [] : {}; let priv;
+ for (const k of Object.keys(val)) { const v = val[k], c = ps.concat(k);
+  if (ovHit(c)) { if (v != null && v !== '') (priv = priv || {})[k] = v; continue; }
+  if (v && typeof v === 'object') { const o = ovStrip(c, v); pub[k] = o.pub; if (o.priv !== undefined) (priv = priv || {})[k] = o.priv; }
+  else if (ovHasAmt(v)) { const r = ovRedact(v); pub[k] = r; (priv = priv || {})[k] = { __t: v, __r: r }; }
+  else pub[k] = v; }
+ return { pub, priv };
+}
+function ovSplit(path, val, pub, priv){
+ const ps = ovSegs(path), p = ps.join('/');
+ if (OV_SKIP.test(p)) { pub[p] = val; return; }
+ if (ovHit(ps)) { priv[OV + p] = (val === '' ? null : val); return; }
+ if (val && typeof val === 'object') { const o = ovStrip(ps, val); pub[p] = o.pub; if (o.priv !== undefined) priv[OV + p] = o.priv; else if (ovAt(p) != null) priv[OV + p] = null; return; }
+ if (ovHasAmt(val)) { const r = ovRedact(val); pub[p] = r; priv[OV + p] = { __t: val, __r: r }; return; }
+ pub[p] = val; if (ovAt(p) != null) priv[OV + p] = null;
+}
+function ovMerge(pub, ov, ps){
+ if (ov == null) return pub;
+ if (ovHit(ps)) return (pub == null || pub === '') ? ov : pub;
+ if (typeof ov !== 'object') return pub;
+ if ('__t' in ov) return pub === ov.__r ? ov.__t : pub;
+ if (pub == null) { if (ovRec(ps)) return pub; const out = {}; for (const k of Object.keys(ov)) { const m = ovMerge(undefined, ov[k], ps.concat(k)); if (m != null) out[k] = m; } return Object.keys(out).length ? out : pub; }
+ if (typeof pub !== 'object') return pub;
+ const out = Array.isArray(pub) ? pub.slice() : Object.assign({}, pub);
+ for (const k of Object.keys(ov)) { const m = ovMerge(out[k], ov[k], ps.concat(k)); if (m !== undefined) out[k] = m; }
+ return out;
+}
+const ovRefPath = r => { const p = []; for (let x = r; x && x.key != null; x = x.parent) p.unshift(x.key); return p[0] === 'naig2027' ? p.slice(1).join('/') : null; };
+function update(r, obj){ const base = ovRefPath(r); if (base === null || !obj || typeof obj !== 'object') return fbUpdate(r, obj);
+ const pub = {}, priv = {}; for (const k of Object.keys(obj)) ovSplit((base ? base + '/' : '') + k, obj[k], pub, priv);
+ if (!Object.keys(priv).length) return fbUpdate(r, obj); return fbUpdate(ref(db, 'naig2027'), Object.assign(pub, priv)); }
+function set(r, val){ const base = ovRefPath(r); if (!base) return fbSet(r, val);
+ const pub = {}, priv = {}; ovSplit(base, val, pub, priv);
+ if (!Object.keys(priv).length) return fbSet(r, val); return fbUpdate(ref(db, 'naig2027'), Object.assign(pub, priv)); }
+const ovView = k => ovMerge(S._pub[k] || {}, ovAt(PATHS[k]), ovSegs(PATHS[k])) || {};
+function ovReapply(){ Object.keys(S._pub).forEach(k => { S[k] = ovView(k); }); Object.keys(S._pubM).forEach(d => { S.m2m[d] = ovMerge(S._pubM[d] || {}, ovAt('m2m/' + d), ['m2m', d]) || {}; }); window._tasksData = S.tasks; window._venuesData = S.venues; }
 // Globals the scheduled jobs use (weekly brief, Progress Watch), kept identical to the classic hub.
 window._dbRef = p => ref(db, p); window._dbSet = (r, v) => set(r, v);
 
@@ -339,7 +390,7 @@ const PATHS = { tasks:'tasks', venues:'venues', hotels:'hotels', prospects:'pros
  plan:'plan', sportsPlan:'sportsPlan', slotRegions:'slotRegions', headcount:'headcount', teamModel:'teamModel/sports', supportRules:'headcountModel/supportRules',
  scope:'scope', loops:'loops', flights:'flights', jk:'jamatkhanas', transportation:'transportation', transportModel:'transportModel', drivers:'drivers',
  food:'food', intake:'intake', rnr:'rnr', vendors:'vendors', docs:'docs', driveIndex:'settings/driveIndex', decks:'settings/decks', arrivals:'arrivals', scenarios:'settings/scenarios', publicRef:'public/venueRef/venues', venueHours:'venueHours' };
-const S = { m2m:{}, loaded:new Set(), user:null, perms:null, gUser:null, anon:false, anonTried:false, privDob:{}, privFood:{} };
+const S = { ov:{}, _pub:{}, _pubM:{}, m2m:{}, loaded:new Set(), user:null, perms:null, gUser:null, anon:false, anonTried:false, privDob:{}, privFood:{} };
 Object.keys(PATHS).forEach(k => S[k] = {});
 window._tasksData = S.tasks; window._venuesData = S.venues;
 const PREVIEW = /v2\.html$/.test(location.pathname);
@@ -455,6 +506,7 @@ $('#outBtn').onclick = () => { if (S.anon) { $('#gate').style.display = 'grid'; 
    would deny. Idempotent — resolve() runs on every auth/data change. */
 let privStarted = false;
 function startPrivate(){ if (privStarted || !S.gUser || S.anon) return; privStarted = true;
+ onValue(R('private/overlay'), s => { S.ov = s.val() || {}; ovReapply(); ENG.dirty = true; rerender('overlay'); }, e => console.warn('[hub] private overlay refused', e && e.code));
  onValue(R('private/dob'), s => { S.privDob = s.val() || {}; ENG.dirty = true; rerender('privDob'); }, e => console.warn('[hub] private dob refused', e && e.code));
  onValue(R('private/foodPrices'), s => { S.privFood = s.val() || {}; ENG.dirty = true; rerender('privFood'); }, e => console.warn('[hub] private food prices refused', e && e.code)); }
 
@@ -462,11 +514,11 @@ function startPrivate(){ if (privStarted || !S.gUser || S.anon) return; privStar
 let started = false;
 function startData(){
  if (started) return; started = true;
- Object.entries(PATHS).forEach(([k, p]) => onValue(R(p), s => { S[k] = s.val() || {}; S.loaded.add(k);
+ Object.entries(PATHS).forEach(([k, p]) => onValue(R(p), s => { S._pub[k] = s.val() || {}; S[k] = ovView(k); S.loaded.add(k);
   if (k === 'tasks') window._tasksData = S.tasks; if (k === 'venues') window._venuesData = S.venues;
   if (k === 'prospects' || k === 'access' || k === 'accessRequests') resolve(); ENG.dirty = true; rerender(k); },
   e => { S.loaded.add(k); console.warn('[hub] read refused', p, e && e.code); if (k === 'prospects') { $('#gate').style.display = 'grid'; $('#gateMsg').textContent = 'Signed in as ' + ((S.gUser && S.gUser.email) || (S.anon ? 'Guest view' : '')) + ', but the hub could not read the Directory (' + ((e && e.code) || 'denied') + '). Contact Rizwan.'; $('#outBtn') && ($('#gateBtn').hidden = true); } }));
- ['2027-03-24','2027-03-25','2027-03-26','2027-03-27','2027-03-28','2027-03-29'].forEach(d => onValue(R('m2m/' + d), s => { S.m2m[d] = s.val() || {}; rerender('m2m'); }, () => {}));
+ ['2027-03-24','2027-03-25','2027-03-26','2027-03-27','2027-03-28','2027-03-29'].forEach(d => onValue(R('m2m/' + d), s => { S._pubM[d] = s.val() || {}; S.m2m[d] = ovMerge(S._pubM[d], ovAt('m2m/' + d), ['m2m', d]) || {}; rerender('m2m'); }, () => {}));
  setInterval(backgroundJobs, 5000);
  onValue(ref(db, '.info/connected'), s => { const on = s.val() !== false; S.live = on; const el = $('#liveDot'); if (el) el.innerHTML = on ? '<span style="color:#4cc79a">●</span> Live, synced' : '<span style="color:#ff8a80">●</span> Offline, changes will sync when back'; }, () => {});
 }
