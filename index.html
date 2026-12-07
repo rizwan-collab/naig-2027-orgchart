@@ -924,6 +924,13 @@ RENDER.home = () => {
   + '<div class="kpis">'
   + kpi('Days to the Games', dGames, new Date(GAMES).toLocaleDateString('en-US', { month:'long', day:'numeric', year:'numeric', timeZone:'America/Chicago' }), dGames < 60 ? 'warn' : '', 'plan')
   + kpi('Athletes', nf(t.athletes), nf(t.onSite) + ' on site in total', '', 'program')
+  + kpi('Non-athletes', nf(t.onSite - t.athletes), 'volunteers, staff, coaches, chaperones', '', 'program')
+  + kpi('Sports', Object.keys(E.bySport || {}).length, nf(t.events) + ' categories \u00b7 ' + nf(t.slots) + ' slots', '', 'program')
+  + kpi('Registrations', nf(t.registrations), 'before the 20% overlap is removed', '', 'program')
+  + kpi('Volunteers needed', nf(t.volunteers), 'one per three athletes', '', 'people')
+  + kpi('Staff', nf(t.staff), 'one per ten athletes', '', 'people')
+  + kpi('Coaches + chaperones', nf(t.coaches + t.chaperones), nf(t.coaches) + ' coaches \u00b7 ' + nf(t.chaperones) + ' chaperones', '', 'program')
+  + kpi('Minors on site', nf(t.minors), 'under 18 \u00b7 safeguarding applies', t.minors ? 'warn' : '', 'program')
   + kpi('Venues confirmed', conf.length + ' of ' + V.length, 'active venues', conf.length < V.length ? 'warn' : 'good', 'venues')
   + (h ? kpi('Hotel rooms', nf(h.blocked) + ' of ' + nf(h.rooms), (h.rooms > h.blocked ? nf(h.rooms - h.blocked) + ' still to source' : 'covered') + ' \u00b7 blocks proposed, not signed', h.rooms > h.blocked ? 'warn' : 'good', 'hotels') : '')
   + kpi('People arriving', nf(fPpl), fLive.length + ' flights logged', '', 'flights')
