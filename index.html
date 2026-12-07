@@ -47,7 +47,7 @@ a{color:var(--info)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow);min-width:0}
 .card>h2{font-size:17px;margin-bottom:4px}.hint{color:var(--mute);font-size:13px;margin:0 0 12px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.secH{font-size:15px;font-weight:700;color:var(--ink);margin:22px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.secH:first-child{margin-top:4px}.secH span{font-weight:400;font-size:12.5px;color:var(--mute)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px;box-shadow:var(--shadow);text-align:left}
 button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--gold)}
 .kpi span{display:block;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
@@ -919,27 +919,33 @@ RENDER.home = () => {
  const wk = []; for (let i = 7; i >= 0; i--) { const end = Date.now() - i * 7 * 864e5, start = end - 7 * 864e5; wk.push(all.filter(x => x.status === 'done' && Date.parse(x.updated || '') > start && Date.parse(x.updated || '') <= end).length); }
  const smax = Math.max(1, ...wk), spark = '<svg viewBox="0 0 100 24" width="100%" height="26" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke" points="' + wk.map((v,i) => (i * 100 / 7).toFixed(1) + ',' + (22 - v / smax * 20).toFixed(1)).join(' ') + '"/></svg>';
  const kpi = (l, n, s, cls, go, extra) => '<button class="kpi ' + (cls || '') + '" data-go="' + go + '" type="button"><span>' + l + '</span><b>' + n + '</b><small>' + s + '</small>' + (extra || '') + '</button>';
- let html = '<div class="kpis">' + kpi('Open tasks', act.length, mine.length + ' are yours', '', 'tasks')
-  + kpi('Need attention', seg.blocked[2].length + seg.overdue[2].length, seg.blocked[2].length + ' blocked · ' + seg.overdue[2].length + ' overdue', (seg.blocked[2].length + seg.overdue[2].length) ? 'bad' : 'good', 'tasks|due|Overdue')
-  + kpi('Closed this week', wk[7], 'last 8 weeks', '', 'tasks|tog|done', spark)
-  + kpi('Venues confirmed', conf.length + ' of ' + V.length, 'active venues', '', 'venues')
+ const dGames = Math.ceil((GAMES - new Date()) / 864e5);
+ let html = '<div class="secH">The program, right now<span>Live numbers. Every tile opens the page it came from.</span></div>'
+  + '<div class="kpis">'
+  + kpi('Days to the Games', dGames, new Date(GAMES).toLocaleDateString('en-US', { month:'long', day:'numeric', year:'numeric', timeZone:'America/Chicago' }), dGames < 60 ? 'warn' : '', 'plan')
   + kpi('Athletes', nf(t.athletes), nf(t.onSite) + ' on site in total', '', 'program')
-  + (h ? kpi('Hotel rooms', nf(h.blocked) + ' of ' + nf(h.rooms), (h.rooms > h.blocked ? nf(h.rooms - h.blocked) + ' still to source' : 'covered') + ' · blocks proposed, not signed', h.rooms > h.blocked ? 'warn' : 'good', 'hotels') : '')
-  + kpi('Milestones', msDone + ' / ' + msAll.length, Math.round(msDone / Math.max(1, msAll.length) * 100) + '% done', '', 'plan')
-  + (bCalc ? kpi('Budget total', money(bCalc.total), money(bCalc.total / Math.max(1, t.athletes)) + ' per athlete · ' + bCalc.inc.length + ' categories' + (bCalc.scope === 'all' ? '' : ' · ' + esc(bCalc.scope) + ' only'), '', 'budget') : '')
-  + kpi('Servings', nf(fc7.servings), fc7.on + ' meal slots on', '', 'food')
-  + (unlocked() ? kpi('Food total', money(fc7.total), foodTotalSub(fc7), '', 'food') : '')
-  + kpi('People', pAll.length, (PEOPLE_ALL ? 'everyone (TBD hidden)' : 'confirmed, in Logistics') + (pHidden ? ' · ' + pHidden + ' hidden: ' + [pHid.tbd && pHid.tbd + ' TBD', pHid.out && pHid.out + ' outside Logistics', pHid.unconf && pHid.unconf + ' not confirmed'].filter(Boolean).join(', ') : ''), '', 'people')
-  + kpi('Verticals', new Set(pAll.map(p => p.vertical).filter(Boolean)).size, 'teams', '', 'people')
-  + kpi('No email', pAll.filter(p => !p.email).length, 'cannot sign in yet', 'warn', 'people|email|No')
-  + kpi('Documents', dAll.length, 'on file', '', 'docs')
-  + kpi('Executed', dEx, 'signed', 'good', 'docs|status|Executed')
+  + kpi('Venues confirmed', conf.length + ' of ' + V.length, 'active venues', conf.length < V.length ? 'warn' : 'good', 'venues')
+  + (h ? kpi('Hotel rooms', nf(h.blocked) + ' of ' + nf(h.rooms), (h.rooms > h.blocked ? nf(h.rooms - h.blocked) + ' still to source' : 'covered') + ' \u00b7 blocks proposed, not signed', h.rooms > h.blocked ? 'warn' : 'good', 'hotels') : '')
   + kpi('People arriving', nf(fPpl), fLive.length + ' flights logged', '', 'flights')
-  + kpi('Pickups to assign', fNeed.length, nf(fNeedPpl) + (fNeedPpl === 1 ? ' person' : ' people'), fNeed.length ? 'warn' : 'good', 'flights|pickup|Needs a pickup')
-  + ((S.perms && S.perms.manage) ? kpi('Access requests', aReqs.length, 'waiting for approval', aReqs.length ? 'bad' : 'good', 'access') : '')
+  + kpi('Servings', nf(fc7.servings), fc7.on + ' meal slots on', '', 'food')
+  + kpi('Milestones', msDone + ' / ' + msAll.length, Math.round(msDone / Math.max(1, msAll.length) * 100) + '% done', '', 'plan')
+  + kpi('People', pAll.length, (PEOPLE_ALL ? 'everyone (TBD hidden)' : 'confirmed, in Logistics') + (pHidden ? ' \u00b7 ' + pHidden + ' hidden: ' + [pHid.tbd && pHid.tbd + ' TBD', pHid.out && pHid.out + ' outside Logistics', pHid.unconf && pHid.unconf + ' not confirmed'].filter(Boolean).join(', ') : ''), '', 'people')
+  + kpi('Verticals', new Set(pAll.map(p => p.vertical).filter(Boolean)).size, 'teams', '', 'people')
+  + (bCalc ? kpi('Budget total', money(bCalc.total), money(bCalc.total / Math.max(1, t.athletes)) + ' per athlete \u00b7 ' + bCalc.inc.length + ' categories' + (bCalc.scope === 'all' ? '' : ' \u00b7 ' + esc(bCalc.scope) + ' only'), '', 'budget') : '')
+  + (unlocked() ? kpi('Food total', money(fc7.total), foodTotalSub(fc7), '', 'food') : '')
+  + '</div>'
+  + '<div class="secH">Internal logistics \u2014 what is next<span>Where the work stands and what is blocking it.</span></div>'
+  + '<div class="kpis">'
+  + kpi('Need attention', seg.blocked[2].length + seg.overdue[2].length, seg.blocked[2].length + ' blocked \u00b7 ' + seg.overdue[2].length + ' overdue', (seg.blocked[2].length + seg.overdue[2].length) ? 'bad' : 'good', 'tasks|due|Overdue')
+  + kpi('Open tasks', act.length, mine.length + ' are yours', '', 'tasks')
+  + kpi('Closed this week', wk[7], 'last 8 weeks', '', 'tasks|tog|done', spark)
   + kpi('Open risks', rOpenR.length, rHiR.length + ' high', rHiR.length ? 'bad' : '', 'raid')
   + kpi('Open issues', rOpenI.length, 'happening now', rOpenI.length ? 'bad' : 'good', 'raid')
   + kpi('Overdue actions', rOdA.length, 'past due date', rOdA.length ? 'warn' : 'good', 'raid')
+  + kpi('Pickups to assign', fNeed.length, nf(fNeedPpl) + (fNeedPpl === 1 ? ' person' : ' people'), fNeed.length ? 'warn' : 'good', 'flights|pickup|Needs a pickup')
+  + kpi('Documents', dAll.length, dEx + ' executed', dEx < dAll.length ? 'warn' : 'good', 'docs')
+  + kpi('No email', pAll.filter(p => !p.email).length, 'cannot sign in yet', 'warn', 'people|email|No')
+  + ((S.perms && S.perms.manage) ? kpi('Access requests', aReqs.length, 'waiting for approval', aReqs.length ? 'bad' : 'good', 'access') : '')
   + '</div>';
  const cur2 = seg[HSEG] && seg[HSEG][2].length ? HSEG : (Object.keys(seg).find(k => seg[k][2].length) || 'blocked'), list = seg[cur2][2];
  const mineUrg = x => ['overdue','blocked','week'].includes(bucket(x));
