@@ -13,9 +13,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
 :root{--bg:#FBFAF9;--panel:#fff;--panel2:#F2F0EE;--line:#E4E0DB;--ink:#1B2637;--mute:#414F62;--gold:#DB0622;--navy:#0A3161;
---good:#13795b;--goodbg:#e3f3ec;--warn:#9a5b00;--warnbg:#fbefd9;--bad:#b3261e;--badbg:#fbe7e5;--info:#2457a6;--infobg:#e6eefb;--shadow:0 1px 2px rgba(10,49,97,.05),0 6px 18px rgba(10,49,97,.05)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1622;--panel:#17202e;--panel2:#1d2838;--line:#2a3546;--ink:#e9edf3;--mute:#a3adbb;--good:#4cc79a;--goodbg:#13342a;--warn:#e7b45a;--warnbg:#3a2c12;--bad:#ff8a80;--badbg:#3d1c1b;--info:#8fb4ff;--infobg:#1b2a45;--shadow:none}}
-:root[data-theme="dark"]{--bg:#0f1622;--panel:#17202e;--panel2:#1d2838;--line:#2a3546;--ink:#e9edf3;--mute:#a3adbb;--good:#4cc79a;--goodbg:#13342a;--warn:#e7b45a;--warnbg:#3a2c12;--bad:#ff8a80;--badbg:#3d1c1b;--info:#8fb4ff;--infobg:#1b2a45;--shadow:none}
+--good:#13795b;--goodbg:#e3f3ec;--warn:#9a5b00;--warnbg:#fbefd9;--bad:#b3261e;--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--badbg:#fbe7e5;--info:#2457a6;--infobg:#e6eefb;--shadow:0 1px 2px rgba(10,49,97,.05),0 6px 18px rgba(10,49,97,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1622;--panel:#17202e;--panel2:#1d2838;--line:#2a3546;--ink:#e9edf3;--mute:#a3adbb;--good:#4cc79a;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--goodbg:#13342a;--warn:#e7b45a;--warnbg:#3a2c12;--bad:#ff8a80;--badbg:#3d1c1b;--info:#8fb4ff;--infobg:#1b2a45;--shadow:none}}
+:root[data-theme="dark"]{--bg:#0f1622;--panel:#17202e;--panel2:#1d2838;--line:#2a3546;--ink:#e9edf3;--mute:#a3adbb;--good:#4cc79a;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--goodbg:#13342a;--warn:#e7b45a;--warnbg:#3a2c12;--bad:#ff8a80;--badbg:#3d1c1b;--info:#8fb4ff;--infobg:#1b2a45;--shadow:none}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 "Manrope","Lato",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -48,7 +48,7 @@ a{color:var(--info)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow);min-width:0}
 .card>h2{font-size:17px;margin-bottom:4px}.hint{color:var(--mute);font-size:13px;margin:0 0 12px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.secH{font-size:15px;font-weight:700;color:var(--ink);margin:22px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.secH:first-child{margin-top:4px}.secH span{font-weight:400;font-size:12.5px;color:var(--mute)}
+.chRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:16px;margin-top:16px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.secH{font-size:15px;font-weight:700;color:var(--ink);margin:22px 0 10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.secH:first-child{margin-top:4px}.secH span{font-weight:400;font-size:12.5px;color:var(--mute)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px;box-shadow:var(--shadow);text-align:left}
 button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--gold)}
 .kpi span{display:block;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
@@ -872,6 +872,88 @@ $('#view').addEventListener('click', e => {
 const OPEN = {};
 $('#topR').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o && OPEN[o.dataset.open.split('|')[0]]) { const [kind, id] = o.dataset.open.split('|'); OPEN[kind](id); } });
 
+/* ══════════ CHARTS ══════════
+   Inline SVG, no libraries. Palette validated with the dataviz validator:
+   light #257de0 #f47230 #00b894 #f2a600 / dark #338ced #e76624 #00a888 #d28e05.
+   Status colours use the hub's reserved good/warn/bad tokens and always ship a
+   text label beside the mark, never colour alone. */
+const CH = { pad:{ l:168, r:64, t:8, b:22 }, rowH:26, gap:6 };
+const chEsc = s => esc(String(s == null ? '' : s));
+function chWrap(title, sub, body, note){
+ return '<div class="card"><div class="ch">' + chEsc(title) + (sub ? '<span class="sp sm">' + chEsc(sub) + '</span>' : '') + '</div>'
+  + body + (note ? '<p class="hint" style="margin:10px 0 0">' + chEsc(note) + '</p>' : '') + '</div>'; }
+/* Horizontal bars: [{label, value, color, tag}] */
+function chBars(rows, opts){
+ opts = opts || {}; if (!rows.length) return '<div class="empty">No data yet.</div>';
+ const max = Math.max(1, ...rows.map(r => r.value)), w = 760, L = CH.pad.l, R = w - CH.pad.r;
+ const h = rows.length * (CH.rowH + CH.gap) + CH.pad.t + CH.pad.b;
+ const bw = v => Math.max(2, (v / max) * (R - L));
+ const ticks = [0, 0.5, 1].map(f => Math.round(max * f));
+ return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" role="img" style="overflow:visible">'
+  + ticks.map(tv => { const x = L + bw(tv); return '<line x1="' + x + '" y1="' + CH.pad.t + '" x2="' + x + '" y2="' + (h - CH.pad.b) + '" stroke="var(--line)" stroke-width="1"/>'
+      + '<text x="' + x + '" y="' + (h - 6) + '" font-size="10" fill="var(--mute)" text-anchor="middle">' + nf(tv) + '</text>'; }).join('')
+  + rows.map((r, i) => { const y = CH.pad.t + i * (CH.rowH + CH.gap), bwv = bw(r.value);
+     return '<g><title>' + chEsc(r.label + ' · ' + nf(r.value) + (r.tag ? ' · ' + r.tag : '')) + '</title>'
+      + '<text x="' + (L - 10) + '" y="' + (y + CH.rowH / 2 + 4) + '" font-size="11.5" fill="var(--ink)" text-anchor="end">' + chEsc(r.label) + '</text>'
+      + '<rect x="' + L + '" y="' + y + '" width="' + bwv + '" height="' + CH.rowH + '" rx="4" fill="' + r.color + '"/>'
+      + '<text x="' + (L + bwv + 8) + '" y="' + (y + CH.rowH / 2 + 4) + '" font-size="11" font-weight="700" fill="var(--ink)">' + nf(r.value) + '</text>'
+      + (r.tag ? '<text x="' + (L + bwv + 8 + String(nf(r.value)).length * 7 + 10) + '" y="' + (y + CH.rowH / 2 + 4) + '" font-size="10" fill="var(--mute)">' + chEsc(r.tag) + '</text>' : '')
+      + '</g>'; }).join('')
+  + '</svg>'; }
+/* One stacked bar of parts of a whole: [{label, value, color}] */
+function chStack(parts, total){
+ const w = 760, h = 56, sum = Math.max(1, total || parts.reduce((a, p) => a + p.value, 0));
+ let x = 0;
+ const segs = parts.map(p => { const pw = (p.value / sum) * w, g = '<rect x="' + x + '" y="0" width="' + Math.max(0, pw - 2) + '" height="26" rx="4" fill="' + p.color + '"><title>' + chEsc(p.label + ' · ' + nf(p.value)) + '</title></rect>'; const lx = x; x += pw; return { g, lx, pw, p }; });
+ return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" role="img" style="overflow:visible">'
+  + segs.map(s => s.g).join('')
+  + segs.filter(s => s.pw > 54).map(s => '<text x="' + (s.lx + 4) + '" y="44" font-size="10.5" fill="var(--ink)" font-weight="700">' + nf(s.p.value) + '</text>'
+      + '<text x="' + (s.lx + 4) + '" y="55" font-size="9.5" fill="var(--mute)">' + chEsc(s.p.label) + '</text>').join('')
+  + '</svg>'
+  + '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">' + parts.map(p => '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mute)"><i style="width:9px;height:9px;border-radius:2px;background:' + p.color + ';display:inline-block"></i>' + chEsc(p.label) + ' ' + nf(p.value) + '</span>').join('') + '</div>'; }
+/* Vertical bars over time: [{label, value}] */
+function chCols(rows, color){
+ if (!rows.length) return '<div class="empty">No data yet.</div>';
+ const w = 760, h = 150, max = Math.max(1, ...rows.map(r => r.value)), bw = Math.min(56, (w - 20) / rows.length - 10);
+ return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" role="img" style="overflow:visible">'
+  + rows.map((r, i) => { const x = 10 + i * ((w - 20) / rows.length), bh = (r.value / max) * (h - 44);
+      return '<g><title>' + chEsc(r.label + ' · ' + nf(r.value)) + '</title>'
+       + '<rect x="' + x + '" y="' + (h - 28 - bh) + '" width="' + bw + '" height="' + Math.max(2, bh) + '" rx="4" fill="' + color + '"/>'
+       + '<text x="' + (x + bw / 2) + '" y="' + (h - 32 - bh) + '" font-size="10.5" font-weight="700" fill="var(--ink)" text-anchor="middle">' + nf(r.value) + '</text>'
+       + '<text x="' + (x + bw / 2) + '" y="' + (h - 10) + '" font-size="10" fill="var(--mute)" text-anchor="middle">' + chEsc(r.label) + '</text></g>'; }).join('')
+  + '</svg>'; }
+/* Home charts — built from the same engine numbers the tiles use. */
+const vReady = st => { const s = String(st || '').toLowerCase();
+ if (/confirmed/.test(s)) return { k:'Confirmed', c:'var(--good)' };
+ if (/primary|reserved/.test(s)) return { k:'Primary or reserved', c:'var(--c1)' };
+ if (/works|review/.test(s)) return { k:'In works', c:'var(--warn)' };
+ return { k:'Not secured', c:'var(--bad)' }; };
+function homeCharts(E, all, wk){
+ const T = E.total, V = arr(S.venues).filter(v => v.name && !v.archived);
+ const vr = V.filter(v => v.headcount && num(v.headcount.onSite) > 0)
+   .map(v => { const r = vReady(v.status); return { label:v.name.replace(/\s*\(.*$/, '').slice(0, 30), value:num(v.headcount.onSite), color:r.c, tag:r.k }; })
+   .sort((a, b) => b.value - a.value);
+ const legend = [['Confirmed','var(--good)'],['Primary or reserved','var(--c1)'],['In works','var(--warn)'],['Not secured','var(--bad)']]
+   .map(([l,c]) => '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mute)"><i style="width:9px;height:9px;border-radius:2px;background:' + c + ';display:inline-block"></i>' + l + '</span>').join('');
+ let h = chWrap('Venue load and readiness', vr.length + ' venues with a headcount',
+   chBars(vr) + '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">' + legend + '</div>',
+   'People on site per venue, coloured by contract status. Venues without a headcount yet are left out.');
+ h += chWrap('Who is on site', nf(T.onSite) + ' people in total',
+   chStack([{ label:'Athletes', value:T.athletes, color:'var(--c1)' },
+            { label:'Volunteers', value:T.volunteers, color:'var(--c2)' },
+            { label:'Staff', value:T.staff, color:'var(--c3)' },
+            { label:'Coaches', value:T.coaches, color:'var(--c4)' },
+            { label:'Chaperones', value:T.chaperones, color:'var(--mute)' }], T.onSite),
+   'Volunteers are one per three athletes, staff one per ten. ' + nf(T.minors) + ' of the people on site are under 18.');
+ const dirAll = PList().length;
+ h += chWrap('Volunteers: needed against the Directory', 'The single biggest gap',
+   chBars([{ label:'Volunteers needed', value:T.volunteers, color:'var(--c2)', tag:'from the model' },
+           { label:'People in the Directory', value:dirAll, color:'var(--c1)', tag:'every role combined' }]),
+   'The model needs ' + nf(T.volunteers) + ' volunteers. The Directory holds ' + nf(dirAll) + ' people across every role, so recruitment has barely started.');
+ const wkRows = wk.map((v, i) => ({ label: i === 7 ? 'This wk' : (7 - i) + 'w ago', value:v }));
+ h += chWrap('Tasks closed per week', 'Last 8 weeks', chCols(wkRows, 'var(--c3)'),
+   'Closed tasks only. The hub does not store a history of open counts, so this is throughput, not a burndown.');
+ return '<div class="chRow">' + h + '</div>'; }
 /* ══════════ TODAY ══════════ */
 let HSEG = 'blocked';
 RENDER.home = () => {
@@ -973,6 +1055,7 @@ RENDER.home = () => {
   + '<div class="card"><div class="ch">Workload</div><p class="hint">Open tasks by lead owner · red share is late</p>' + wlh + '</div>'
   + '<div class="card"><div class="ch">Since your last review' + (S.perms && S.perms.manage ? '<button class="btn sm sp" id="pwRev" type="button">Mark reviewed</button>' : '') + '</div><p class="hint">' + (last ? fmtTs(last) + ' · ' : '') + changed.length + ' tasks changed' + (em.length ? ' · ' + em.length + ' emails picked up' : '') + '</p>'
   + '<div class="list">' + changed.slice(0, 4).map(taskRow).join('') + em.slice(0, 2).map(x => '<div class="it"' + (x.taskId ? ' data-task="' + esc(x.taskId) + '"' : ' style="cursor:default"') + '><div class="t"><span class="dot info"></span>' + esc(x.subject || '') + '</div><div class="m" style="padding-left:16px">Email from ' + esc(x.from || '') + (x.task ? ' · logged to ' + esc(x.task) : ' · no matching task') + '</div></div>').join('') + '</div></div></div>';
+ html += homeCharts(E, all, wk);
  $('#view').innerHTML = html;
  $$('#view [data-seg]').forEach(b => b.onclick = () => { HSEG = b.dataset.seg; route(true); });
  const b = $('#pwRev'); if (b) b.onclick = async () => { const snap = {}; all.forEach(x => snap[x._id] = { s:x.status || '', d:due(x), u:Date.parse(x.updated || '') || 0 }); await update(R('progressWatch'), { snapshot:snap, lastReview:Date.now() }); toast('Marked reviewed'); };
