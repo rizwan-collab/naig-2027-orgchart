@@ -964,6 +964,35 @@ function homeCharts(E, all, wk){
  h += chWrap('Tasks closed per week', 'Last 8 weeks', chCols(wkRows, 'var(--c3)'),
    'Closed tasks only. The hub does not store a history of open counts, so this is throughput, not a burndown.');
  return '<div class="chRow">' + h + '</div>'; }
+/* Tab charts — budget, hotels, meals, owners. Same primitives as the home charts. */
+function budgetChart(cats, amt, scope){
+ const rows = cats.map(([k, c]) => ({ label:(c.label || k).slice(0, 26), value:amt(k, c), color:'var(--c1)', tag:c.mode === 'auto' ? 'computed' : 'manual' }))
+   .filter(r => r.value > 0).sort((a, b) => b.value - a.value);
+ if (!rows.length || !unlocked()) return '';
+ const tot = rows.reduce((a, r) => a + r.value, 0);
+ return chWrap('Budget by category', money(tot) + (scope && scope !== 'all' ? ' · ' + esc(scope) : ''),
+   chBars(rows), 'Computed categories move with the plan; manual ones are typed figures. Excluded categories are left out.'); }
+function hotelChart(h){
+ if (!h) return '';
+ const gap = Math.max(0, h.rooms - h.blocked);
+ return chWrap('Hotel rooms: held against needed', nf(h.blocked) + ' of ' + nf(h.rooms),
+   chStack([{ label:'Held in blocks', value:h.blocked, color:'var(--c3)' },
+            { label:'Still to source', value:gap, color:'var(--bad)' }], h.rooms),
+   nf(h.guests) + ' travelling guests at ' + h.peoplePerRoom + ' per room. ' + nf(gap) + ' rooms are not covered by a block yet, and no block is signed.'); }
+function mealDayChart(F){
+ const D = { thu:'Thu 25', fri:'Fri 26', sat:'Sat 27', sun:'Sun 28' }, bd = F.byDay || {};
+ const rows = Object.keys(D).filter(k => bd[k] != null).map(k => ({ label:D[k], value:bd[k] }));
+ if (!rows.length || !unlocked()) return '';
+ return chWrap('Food spend by day', money(rows.reduce((a, r) => a + r.value, 0)),
+   chCols(rows, 'var(--c2)'), 'Friday and Saturday carry every venue plus the ceremony. Thursday is cricket only; Sunday has no dinner.'); }
+function ownerChart(all){
+ const open = all.filter(isOpen), by = {};
+ open.forEach(t => { const o = (ownersOf(t) || [])[0] || 'Unassigned'; by[o] = (by[o] || 0) + 1; });
+ const rows = ents(by).sort((a, b) => b[1] - a[1]).slice(0, 10)
+   .map(([o, n]) => ({ label:o.slice(0, 26), value:n, color:o === 'Unassigned' ? 'var(--bad)' : 'var(--c1)', tag:o === 'Unassigned' ? 'nobody owns these' : '' }));
+ if (!rows.length) return '';
+ return chWrap('Open items by owner', open.length + ' open', chBars(rows),
+   'Top ten by count. Anything on Unassigned has no name against it.'); }
 /* ══════════ TODAY ══════════ */
 let HSEG = 'blocked';
 RENDER.home = () => {
@@ -1095,6 +1124,7 @@ RENDER.tasks = () => {
    + groups.map(([g, rs]) => (g ? '<tr class="tot"><td colspan="6">' + esc(g) + ' · ' + rs.length + '</td></tr>' : '') + rs.map(t => '<tr class="cl" data-task="' + esc(t._id) + '"><td>' + esc(noMoney(t.title)) + '</td><td>' + stPill(t.status) + '</td><td>' + esc(ownersOf(t).join(', ')) + '</td><td>' + (bucket(t) === 'overdue' ? '<span class="pill bad">' + fmtD(due(t)) + '</span>' : fmtD(due(t))) + '</td><td>' + esc(area(t)) + '</td><td>' + esc(t.priority || '') + '</td></tr>').join('')).join('')
    + '</tbody></table></div></div>';
  } else body = '<div class="card"><div class="list">' + (groups.map(([g, rs]) => (g ? '<div class="grp-h">' + esc(g) + ' · ' + rs.length + '</div>' : '') + rs.map(taskRow).join('')).join('') || '<div class="empty">No tasks match these filters.</div>') + '</div></div>';
+ try { body += '<div class="chRow">' + ownerChart(taskList()) + '</div>'; } catch(e) { console.warn('[hub] owner chart', e); }
  $('#view').innerHTML = bar + body;
 };
 function openTask(id){
@@ -1373,7 +1403,7 @@ const HCFG = { placeholder:'Search hotels', def:{ sort:'name', group:'cluster', 
  csv:() => csv('naig-hotels', [['Hotel','name'],['Cluster','cluster'],['Status','status'],['Contract','contractStatus'],['Block','blockSize'],['Rooms used','roomsUsed'],['Cut-off','cutoffDate'],['Contact','pocName']], applyF('hotels', HList(), HCFG)) };
 RENDER.hotels = () => { const h = engine().hotels, { bar, groups } = filtered('hotels', HList(), HCFG);
  const k = (l, v, s, c) => '<div class="kpi ' + (c || '') + '"><span>' + l + '</span><b>' + v + '</b><small>' + s + '</small></div>';
- $('#view').innerHTML = (h ? '<div class="kpis">' + k('Guests', nf(h.guests), nf(h.travellingAthletes) + ' athletes + ' + nf(h.travellingVolunteers + h.travellingStaff + h.travellingSupport) + ' team') + k('Rooms needed', nf(h.rooms), h.peoplePerRoom + ' per room') + k('Rooms in proposed blocks', nf(h.blocked), 'active hotels, not yet signed', h.blocked >= h.rooms ? 'good' : 'warn') + k('Gap', nf(Math.max(0, h.rooms - h.blocked)), 'rooms still to source', h.rooms > h.blocked ? 'bad' : 'good') + k('Local athletes', nf(h.localAthletes), 'no room needed') + '</div>' : '') + bar
+ $('#view').innerHTML = (h ? '<div class="kpis">' + k('Guests', nf(h.guests), nf(h.travellingAthletes) + ' athletes + ' + nf(h.travellingVolunteers + h.travellingStaff + h.travellingSupport) + ' team') + k('Rooms needed', nf(h.rooms), h.peoplePerRoom + ' per room') + k('Rooms in proposed blocks', nf(h.blocked), 'active hotels, not yet signed', h.blocked >= h.rooms ? 'good' : 'warn') + k('Gap', nf(Math.max(0, h.rooms - h.blocked)), 'rooms still to source', h.rooms > h.blocked ? 'bad' : 'good') + k('Local athletes', nf(h.localAthletes), 'no room needed') + '</div>' : '') + (h ? '<div class="chRow">' + hotelChart(h) + '</div>' : '') + bar
   + '<div class="card">' + (canEdit() ? '<div style="margin-bottom:8px"><button class="btn sm" data-open="hotelnew|x" type="button">Add a hotel</button></div>' : '') + '<div class="tw"><table><thead><tr><th>Hotel</th><th>Stage</th><th>Status</th><th class="n">Block</th><th class="n">Used</th><th>Cut-off</th><th>Contact</th></tr></thead><tbody>'
   + groups.map(([g, rs]) => (g ? '<tr class="tot"><td colspan="7">' + esc(g) + ' · ' + rs.length + ' · ' + nf(rs.reduce((a,x) => a + (parseInt(x.blockSize, 10) || 0), 0)) + ' rooms</td></tr>' : '') + rs.map(x => '<tr class="cl" data-open="hotel|' + esc(x._id) + '"><td><b>' + esc(x.name) + '</b><br><small>' + esc(x.address || '') + '</small></td><td><span class="pill ' + (hStage(x) === 'Signed' ? 'good' : hStage(x) === 'In contract' ? 'info' : '') + '">' + hStage(x) + '</span></td><td class="sm">' + esc(noMoney(x.status || '')) + '</td><td class="n">' + esc(x.blockSize || '') + '</td><td class="n">' + esc(x.roomsUsed || '') + '</td><td>' + fmtD(x.cutoffDate) + '</td><td class="sm">' + esc(x.pocName || '') + '</td></tr>').join('')).join('') + '</tbody></table></div></div>'; };
 OPEN.hotelnew = () => { if (!canEdit()) return;
@@ -1550,6 +1580,7 @@ RENDER.budget = () => { $('#topR').innerHTML = lockBtn();
   + '<tr class="tot"><td colspan="3">All venues</td><td class="n">' + money(vtot) + '</td><td class="n">' + money(vtot / Math.max(1, engine().total.athletes)) + '</td></tr></tbody></table></div></div>';
  const vend = ents(S.vendors);
  if (scope === 'all' && vend.length) h += '<div class="card"><h2>Vendors</h2><div class="tw"><table><thead><tr><th>Vendor</th><th>Category</th><th>Contract</th><th class="n">Cost</th><th class="n">Invoiced</th><th class="n">Paid</th><th>Terms</th><th>Contact</th></tr></thead><tbody>' + vend.map(([k,v]) => '<tr><td><b>' + esc(v.name) + '</b></td><td>' + esc(v.category || '') + '</td><td>' + esc(v.contractStatus || '') + '</td><td class="n">' + esc(v.cost || '') + '</td><td class="n">' + esc(v.invoiced || '') + '</td><td class="n">' + esc(v.paid || '') + '</td><td class="sm">' + esc(v.paymentTerms || '') + '</td><td class="sm">' + esc([v.pocName, v.pocEmail].filter(Boolean).join(' · ')) + '</td></tr>').join('') + '</tbody></table></div></div>';
+ try { h += '<div class="chRow">' + budgetChart(cats, amt, scope) + '</div>'; } catch(e) { console.warn('[hub] budget chart', e); }
  $('#view').innerHTML = h; lockBind(); };
 OPEN.bcat = k => { if (!unlocked()) return; const c = Object.assign({}, (S.budget.categories || {})[k] || {});
  openDrawer(c.label || k, '<label class="l">Amount</label><input type="number" data-f="amount" value="' + esc(c.amount || 0) + '"><label class="l">Basis</label><textarea data-f="basis">' + esc(c.basis || '') + '</textarea><label class="chk"><input type="checkbox" id="bPh"' + (c.placeholder ? ' checked' : '') + '> Placeholder (not a quote)</label>', '<button class="btn pri" id="bSave" type="button">Save</button>');
@@ -2252,6 +2283,7 @@ function foodMeals(){
  }
  if (M.policy) h += '<div class="card"><div class="ch">Policy</div><p>' + esc(M.policy) + '</p></div>';
  if ((M.openQuestions || []).length) h += '<div class="card"><div class="ch">Open questions</div><ul style="padding-left:18px;font-size:13px;line-height:1.6">' + M.openQuestions.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+ try { h += '<div class="chRow">' + mealDayChart(foodCalc()) + '</div>'; } catch(e) { console.warn('[hub] meal chart', e); }
  h += '<p class="hint" style="margin-top:10px">Menu options are proposals. Updated ' + esc(M.updatedAt || '') + '.</p>';
  $('#view').innerHTML = h; pinBind(); lockBind();
  $$('#view [data-fpv]').forEach(b => b.onclick = () => { FPV = b.dataset.fpv; try { localStorage.setItem('naigFPV', FPV); } catch(e) {} route(true); });
