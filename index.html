@@ -2136,11 +2136,36 @@ function foodMeals(){
    + '<p class="hint">' + esc(v.window || '') + '</p>'
    + '<ol style="padding-left:18px;font-size:13px;line-height:1.5">' + (v.menu || []).map(x => '<li style="margin-bottom:6px">' + esc(x) + '</li>').join('') + '</ol>'
    + (v.beverages ? '<p class="hint" style="margin-top:8px"><b>Drinks:</b> ' + esc(v.beverages) + '</p>' : '') + '</div>').join('') + '</div>';
+ /* Day-by-day menu picker — Humera assigns which option runs on which day */
+ const SVC = { breakfast:'breakfast', lunch:'lunch', dinner:'dinner', snacks:'snack', hearty:'snack' };
+ const MS = ((S.food || {}).menu || {}).options || {}, SV = MS.services || {};
+ const DAYS2 = [['wed','Wed 24 Mar'],['thu','Thu 25 Mar'],['fri','Fri 26 Mar'],['sat','Sat 27 Mar'],['sun','Sun 28 Mar']];
+ const chosen = M.dayMenu || {}, edOK = canEdit();
+ const gOn = (dk, mk) => { const c = (((S.food || {}).grid || {}).cells || {})[dk + '_' + mk]; return c ? !!c.on : false; };
+ const liveMeals = ord.filter(([k]) => DAYS2.some(([dk]) => gOn(dk, k)));
+ if (liveMeals.length) {
+  h += '<div class="card"><div class="ch">Menu by day<span class="sp sm">' + (edOK ? 'Pick the option that runs each day' : 'Set by Food') + '</span></div>'
+   + '<p class="hint">Each service has three options. Nothing is assigned to a day yet — Humera Kabani owns filling this in. Blank means not yet chosen.</p>'
+   + '<table class="tbl"><thead><tr><th>Day</th>' + liveMeals.map(([k,v]) => '<th>' + esc(v.label || k) + '</th>').join('') + '</tr></thead><tbody>'
+   + DAYS2.map(([dk,dl]) => '<tr><td><b>' + dl + '</b></td>' + liveMeals.map(([mk]) => {
+       if (!gOn(dk, mk)) return '<td><small class="mut">—</small></td>';
+       const opts = ((SV[SVC[mk]] || {}).options || []).map(o => o.name);
+       const cur = chosen[dk + '_' + mk] || '';
+       if (!edOK) return '<td>' + (cur ? esc(cur) : '<small class="mut">Not chosen</small>') + '</td>';
+       return '<td><select class="inp sm" data-dm="' + dk + '_' + mk + '"><option value="">Not chosen</option>'
+         + opts.map(o => '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></td>';
+     }).join('') + '</tr>').join('')
+   + '</tbody></table></div>';
+ }
  if (M.policy) h += '<div class="card"><div class="ch">Policy</div><p>' + esc(M.policy) + '</p></div>';
  if ((M.openQuestions || []).length) h += '<div class="card"><div class="ch">Open questions</div><ul style="padding-left:18px;font-size:13px;line-height:1.6">' + M.openQuestions.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
  h += '<p class="hint" style="margin-top:10px">Menu options are proposals. Updated ' + esc(M.updatedAt || '') + '.</p>';
  $('#view').innerHTML = h; pinBind(); lockBind();
  $$('#view [data-fpv]').forEach(b => b.onclick = () => { FPV = b.dataset.fpv; try { localStorage.setItem('naigFPV', FPV); } catch(e) {} route(true); });
+ $$('#view [data-dm]').forEach(sel => sel.onchange = async () => {
+   const id = sel.dataset.dm, [dk, mk] = id.split('_');
+   await save('food/mealPeriods/dayMenu/' + id, sel.value, 'food', id, 'Food: ' + mk + ' menu on ' + dk + (sel.value ? ' set to ' + sel.value : ' cleared'));
+   toast(sel.value ? 'Saved' : 'Cleared'); });
  const pb = $('#fmPrt'); if (pb) pb.onclick = () => window.print();
 }
 RENDER.food = () => { if (FPV === 'grid') return foodGrid(); if (FPV === 'meals') return foodMeals();
