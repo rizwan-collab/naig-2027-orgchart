@@ -935,9 +935,19 @@ function homeCharts(E, all, wk){
    .sort((a, b) => b.value - a.value);
  const legend = [['Confirmed','var(--good)'],['Primary or reserved','var(--c1)'],['In works','var(--warn)'],['Not secured','var(--bad)']]
    .map(([l,c]) => '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mute)"><i style="width:9px;height:9px;border-radius:2px;background:' + c + ';display:inline-block"></i>' + l + '</span>').join('');
- let h = chWrap('Venue load and readiness', vr.length + ' venues with a headcount',
-   chBars(vr) + '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">' + legend + '</div>',
-   'People on site per venue, coloured by contract status. Venues without a headcount yet are left out.');
+ const isEvent = v => /ceremony|conference|command|hub|meeting|staging|storage/i.test(v.name + ' ' + (v.sports || ''));
+ const split = (list, ev) => list.filter(x => ev ? isEvent(x.v) : !isEvent(x.v)).map(x => x.r);
+ const vAll = V.filter(v => v.headcount && num(v.headcount.onSite) > 0)
+   .map(v => { const r = vReady(v.status); return { v, r:{ label:v.name.replace(/\s*\(.*$/, '').replace(/\s*—\s*/, ' — ').slice(0, 30), value:num(v.headcount.onSite), color:r.c, tag:r.k } }; })
+   .sort((a, b) => b.r.value - a.r.value);
+ const sportV = split(vAll, false), evV = split(vAll, true);
+ const legWrap = '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">' + legend + '</div>';
+ let h = chWrap('Sports venues: load and readiness', sportV.length + ' venues',
+   chBars(sportV) + legWrap,
+   'People on site on a competition day, coloured by contract status.');
+ h += chWrap('Event venues', evV.length + ' venues',
+   chBars(evV) + legWrap,
+   'One-off gatherings, not daily load. The opening ceremony brings the whole Games together for a single evening.');
  h += chWrap('Who is on site', nf(T.onSite) + ' people in total',
    chStack([{ label:'Athletes', value:T.athletes, color:'var(--c1)' },
             { label:'Volunteers', value:T.volunteers, color:'var(--c2)' },
