@@ -2113,6 +2113,7 @@ function foodMeals(){
  if (!ord.length) { $('#view').innerHTML = fpTabs() + '<div class="card"><div class="empty">No meal-period breakdown yet.</div></div>'; pinBind(); lockBind(); return; }
  const money2 = v => $on ? money(v) : '•••';
  let h = fpTabs()
+  + ($on ? '' : pinHTML('Meal costs are hidden'))
   + '<div class="card"><div class="ch">Meal periods<span class="sp sm">' + nf(T.servings || 0) + ' servings across ' + (T.mealSlotsOn || 0) + ' meal slots</span></div>'
   + '<p class="hint">' + esc(M.note || '') + '</p>'
   + '<table class="tbl"><thead><tr><th>Meal</th><th>Window</th><th style="text-align:right">Per person</th><th style="text-align:right">Servings</th><th style="text-align:right">Spend</th><th>Who it covers</th></tr></thead><tbody>'
