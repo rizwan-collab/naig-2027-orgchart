@@ -2009,7 +2009,7 @@ async function fpGridSave(kind, key, price, text){ const path = kind === 'bag' ?
 function fpVendorSel(cur, attrs, blankLabel){ const V = FPD().vendors || {};
  return '<select class="sel" ' + attrs + '><option value="">' + esc(blankLabel || 'No vendor yet') + '</option>' + ents(V).sort((a,b) => String(a[1].name).localeCompare(String(b[1].name))).map(([k,v]) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(v.name || k) + '</option>').join('') + '</select>'; }
 const fpVname = k => { const v = (FPD().vendors || {})[k]; return v ? (v.name || k) : (k ? k : 'No vendor yet'); };
-function fpTabs(){ return '<div class="seg" style="margin:0 0 14px">' + [['venue','By venue'],['vendors','Vendors'],['summary','Summary and budget'],['grid','Whole-Games grid']].map(([k,l]) => '<button type="button" class="' + (FPV === k ? 'on' : '') + '" data-fpv="' + k + '">' + l + '</button>').join('') + '</div>'; }
+function fpTabs(){ return '<div class="seg" style="margin:0 0 14px">' + [['venue','By venue'],['vendors','Vendors'],['meals','Meal periods and menu'],['summary','Summary and budget'],['grid','Whole-Games grid']].map(([k,l]) => '<button type="button" class="' + (FPV === k ? 'on' : '') + '" data-fpv="' + k + '">' + l + '</button>').join('') + '</div>'; }
 function fpKpis(fp, $on){ const fc = foodCalc(), t = engine().total;
  return '<div class="kpis"><div class="kpi"><span>Who eats</span><b>' + nf(t.onSite) + '</b><small>' + nf(t.athletes) + ' athletes · ' + nf(t.coaches) + ' coaches · ' + nf(t.chaperones) + ' chaperones · ' + nf(t.volunteers) + ' volunteers · ' + nf(t.staff) + ' staff</small></div>'
   + '<div class="kpi"><span>Servings planned</span><b>' + nf(fp.servings) + '</b><small>' + fp.rowsOn + ' meals across ' + fp.venues.filter(v => v.vk !== 'central-thu-dinner').length + ' venues' + (fp.venues.some(v => v.vk === 'central-thu-dinner') ? ' + central dinner' : '') + '</small></div>'
@@ -2105,7 +2105,44 @@ function fpBind(fp){
 }
 try { const v = localStorage.getItem('naigFPV'); if (v) FPV = v; } catch(e) {}
 
-RENDER.food = () => { if (FPV === 'grid') return foodGrid();
+/* ══════════ FOOD: MEAL PERIODS AND MENU ══════════ */
+function foodMeals(){
+ const M = (S.food || {}).mealPeriods || {}, P = M.periods || {}, T = M.totals || {}, $on = unlocked();
+ const ord = Object.entries(P).sort((a,b) => (a[1].order || 9) - (b[1].order || 9));
+ $('#topR').innerHTML = lockBtn() + '<button class="btn pri" id="fmPrt" type="button">Print</button>';
+ if (!ord.length) { $('#view').innerHTML = fpTabs() + '<div class="card"><div class="empty">No meal-period breakdown yet.</div></div>'; pinBind(); lockBind(); return; }
+ const money2 = v => $on ? money(v) : '•••';
+ let h = fpTabs()
+  + '<div class="card"><div class="ch">Meal periods<span class="sp sm">' + nf(T.servings || 0) + ' servings across ' + (T.mealSlotsOn || 0) + ' meal slots</span></div>'
+  + '<p class="hint">' + esc(M.note || '') + '</p>'
+  + '<table class="tbl"><thead><tr><th>Meal</th><th>Window</th><th style="text-align:right">Per person</th><th style="text-align:right">Servings</th><th style="text-align:right">Spend</th><th>Who it covers</th></tr></thead><tbody>'
+  + ord.map(([k,v]) => '<tr><td><b>' + esc(v.label || k) + '</b></td><td>' + esc(v.window || '') + '</td>'
+      + '<td style="text-align:right"><b>' + money2(v.unitCost) + '</b></td>'
+      + '<td style="text-align:right">' + nf(v.servings || 0) + '</td>'
+      + '<td style="text-align:right">' + money2(v.spend) + '</td>'
+      + '<td><small>' + esc(v.covers || '') + '</small></td></tr>').join('')
+  + '<tr style="border-top:2px solid var(--line)"><td><b>Total</b></td><td></td><td></td>'
+      + '<td style="text-align:right"><b>' + nf(T.servings || 0) + '</b></td>'
+      + '<td style="text-align:right"><b>' + money2(T.foodSpend) + '</b></td>'
+      + '<td><small>Plus ' + nf(T.bagsCount || 0) + ' bags at ' + money2(T.bagsUnit) + ' = ' + money2(T.bagsSpend) + ' &middot; grand total ' + money2(T.grandTotal) + '</small></td></tr>'
+  + '</tbody></table></div>';
+ const D = M.byDay || {}, DL = { thu:'Thu 25 Mar', fri:'Fri 26 Mar', sat:'Sat 27 Mar', sun:'Sun 28 Mar' };
+ h += '<div class="card"><div class="ch">Spend by day</div><table class="tbl"><thead><tr><th>Day</th><th style="text-align:right">Spend</th></tr></thead><tbody>'
+  + Object.keys(DL).filter(k => D[k] != null).map(k => '<tr><td><b>' + DL[k] + '</b></td><td style="text-align:right">' + money2(D[k]) + '</td></tr>').join('')
+  + '</tbody></table></div>';
+ h += '<div class="card"><div class="ch">Beverages<span class="sp sm">Asked by Fariyal, 7 Dec 2026</span></div><p>' + esc(M.beverageAnswer || '') + '</p></div>';
+ h += '<div class="row">' + ord.map(([k,v]) => '<div class="card"><div class="ch">' + esc(v.label || k) + '<span class="sp sm">' + money2(v.unitCost) + ' per person</span></div>'
+   + '<p class="hint">' + esc(v.window || '') + '</p>'
+   + '<ol style="padding-left:18px;font-size:13px;line-height:1.5">' + (v.menu || []).map(x => '<li style="margin-bottom:6px">' + esc(x) + '</li>').join('') + '</ol>'
+   + (v.beverages ? '<p class="hint" style="margin-top:8px"><b>Drinks:</b> ' + esc(v.beverages) + '</p>' : '') + '</div>').join('') + '</div>';
+ if (M.policy) h += '<div class="card"><div class="ch">Policy</div><p>' + esc(M.policy) + '</p></div>';
+ if ((M.openQuestions || []).length) h += '<div class="card"><div class="ch">Open questions</div><ul style="padding-left:18px;font-size:13px;line-height:1.6">' + M.openQuestions.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+ h += '<p class="hint" style="margin-top:10px">Menu options are proposals. Updated ' + esc(M.updatedAt || '') + '.</p>';
+ $('#view').innerHTML = h; pinBind(); lockBind();
+ $$('#view [data-fpv]').forEach(b => b.onclick = () => { FPV = b.dataset.fpv; try { localStorage.setItem('naigFPV', FPV); } catch(e) {} route(true); });
+ const pb = $('#fmPrt'); if (pb) pb.onclick = () => window.print();
+}
+RENDER.food = () => { if (FPV === 'grid') return foodGrid(); if (FPV === 'meals') return foodMeals();
  const fp = foodPlanCalc(), $on = unlocked(), ed = canEdit();
  $('#topR').innerHTML = lockBtn() + '<button class="btn" id="fpCsv" type="button">Download CSV</button><button class="btn pri" id="fpPrt" type="button">Print summary</button>';
  let h = '<div class="fpPrintHead"><b>NAIG 2027 · Food plan</b><span>' + esc(fmtTs(Date.now())) + '</span></div>' + scNote() + fpTabs() + fpKpis(fp, $on);
