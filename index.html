@@ -810,7 +810,7 @@ const PAGES = [
  { k:'access', label:'Access', tab:'orgchart', manage:true, title:'Access', sub:() => 'Who can see and edit what, and pending requests.', badge:() => { const n = arr(S.accessRequests).filter(r => r.status === 'pending').length; return n ? [n,'bad'] : null; } },
  { k:'briefs', more:true, label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.' },
  { k:'log', more:true, label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.' },
- { k:'health', label:'Health check', tab:'health', title:'Health check', sub:() => 'Where the hub disagrees with itself.', badge:() => { try { const n = hubHealth().filter(r => r.sev === 'bad').length; return n ? [n,'bad'] : null; } catch(e) { return null; } } }
+ { k:'health', more:true, label:'Health check', tab:'plan', title:'Health check', sub:() => 'Where the hub disagrees with itself.', badge:() => { try { const n = hubHealth().filter(r => r.sev === 'bad').length; return n ? [n,'bad'] : null; } catch(e) { return null; } } }
 ];
 const pageOf = k => PAGES.find(p => p.k === k);
 function allowed(p){ if (!p.tab || !S.perms) return true; if (p.tiers && !p.tiers.includes(S.perms.tier)) return false; if (p.manage && !S.perms.manage) return false; const t = S.perms.tabs; return t.has(p.tab) || (p.tab === 'sports' && t.has('venues')) || (p.alt && t.has(p.alt)); }
