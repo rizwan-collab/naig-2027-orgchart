@@ -809,7 +809,8 @@ const PAGES = [
  { k:'rnr', more:true, label:'Roles and duties', tab:'orgchart', title:'Roles and duties', sub:() => 'What each role owns in every vertical, who it escalates to, and time needed.' },
  { k:'access', label:'Access', tab:'orgchart', manage:true, title:'Access', sub:() => 'Who can see and edit what, and pending requests.', badge:() => { const n = arr(S.accessRequests).filter(r => r.status === 'pending').length; return n ? [n,'bad'] : null; } },
  { k:'briefs', more:true, label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.' },
- { k:'log', more:true, label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.' }
+ { k:'log', more:true, label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.' },
+ { k:'health', label:'Health check', tab:'health', title:'Health check', sub:() => 'Where the hub disagrees with itself.', badge:() => { try { const n = hubHealth().filter(r => r.sev === 'bad').length; return n ? [n,'bad'] : null; } catch(e) { return null; } } }
 ];
 const pageOf = k => PAGES.find(p => p.k === k);
 function allowed(p){ if (!p.tab || !S.perms) return true; if (p.tiers && !p.tiers.includes(S.perms.tier)) return false; if (p.manage && !S.perms.manage) return false; const t = S.perms.tabs; return t.has(p.tab) || (p.tab === 'sports' && t.has('venues')) || (p.alt && t.has(p.alt)); }
@@ -975,10 +976,10 @@ function budgetChart(cats, amt, scope){
 function hotelChart(h){
  if (!h) return '';
  const gap = Math.max(0, h.rooms - h.blocked);
- return chWrap('Hotel rooms: held against needed', nf(h.blocked) + ' of ' + nf(h.rooms),
-   chStack([{ label:'Held in blocks', value:h.blocked, color:'var(--c3)' },
+ return chWrap('Hotel rooms: identified against needed', nf(h.blocked) + ' of ' + nf(h.rooms) + ' \u00b7 none secured',
+   chStack([{ label:'Identified, not secured', value:h.blocked, color:'var(--warn)' },
             { label:'Still to source', value:gap, color:'var(--bad)' }], h.rooms),
-   nf(h.guests) + ' travelling guests at ' + h.peoplePerRoom + ' per room. ' + nf(gap) + ' rooms are not covered by a block yet, and no block is signed.'); }
+   nf(h.guests) + ' travelling guests at ' + h.peoplePerRoom + ' per room. Nothing here is secured \u2014 the ' + nf(h.blocked) + ' rooms are identified in proposals, not signed, and ' + nf(gap) + ' more are not covered at all.'); }
 function mealDayChart(F){
  const D = { thu:'Thu 25', fri:'Fri 26', sat:'Sat 27', sun:'Sun 28' }, bd = F.byDay || {};
  const rows = Object.keys(D).filter(k => bd[k] != null).map(k => ({ label:D[k], value:bd[k] }));
@@ -993,6 +994,71 @@ function ownerChart(all){
  if (!rows.length) return '';
  return chWrap('Open items by owner', open.length + ' open', chBars(rows),
    'Top ten by count. Anything on Unassigned has no name against it.'); }
+/* ══════════ HEALTH CHECK ══════════
+   Checks the hub against itself. Every rule here caught a real defect on
+   8 Dec 2026; the point is that the next one surfaces here, not by accident. */
+function hubHealth(){
+ const out = [], V = arr(S.venues).filter(v => v.name && !v.archived), T = taskList(), P = PList();
+ const add = (sev, rule, what, where, fix) => out.push({ sev, rule, what, where, fix });
+ const nrm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+ /* 1 — a decision or RAID item naming a venue that does not exist */
+ const vNames = V.map(v => nrm(v.name));
+ const known = s => vNames.some(n => n && (n.indexOf(s) >= 0 || s.indexOf(n) >= 0));
+ const PLACES = ['grand prairie','texoma','ut arlington','mesquite','arlington stadium'];
+ raidItems().filter(rdOpen).forEach(x => { const txt = nrm((x.title || '') + ' ' + (x.notes || ''));
+  PLACES.forEach(p => { if (txt.indexOf(nrm(p)) >= 0 && !known(nrm(p)))
+    add('bad', 'Plan names a venue that does not exist', '“' + p + '” appears in an open RAID item but has no venue record', x.title || x.id, 'Add the venue or amend the item'); }); });
+ /* 2 — a confirmed or primary venue with no address */
+ V.filter(v => /confirmed|primary|reserved/i.test(v.status || '') && !String(v.address || '').trim())
+  .forEach(v => add('bad', 'Secured venue with no address', 'Status is “' + (v.status || '') + '” but the address is empty', v.name, 'Add the street address'));
+ /* 3 — a venue whose headcount sports do not match its own sports */
+ V.filter(v => v.headcount && v.headcount.bySport).forEach(v => {
+  const own = nrm(v.sports || ''), bad = Object.keys(v.headcount.bySport).filter(sp => own && nrm(sp) && own.indexOf(nrm(sp)) < 0);
+  if (bad.length && own) add('bad', 'Headcount does not match the venue', 'Carries ' + bad.join(', ') + ' but the venue lists “' + String(v.sports || '').slice(0, 40) + '”', v.name, 'Clear or correct the headcount'); });
+ /* 4 — two Directory records for one person */
+ const byName = {}; P.forEach(p => { const n = nrm(p.name); if (!n) return; (byName[n] = byName[n] || []).push(p); });
+ ents(byName).filter(([n, l]) => l.length > 1).forEach(([n, l]) =>
+  add('warn', 'Duplicate Directory record', l.length + ' records: ' + l.map(x => x.email || 'no email').join(', '), l[0].name, 'Merge, keep one, move the other email to altEmails'));
+ /* 5 — a page reading a node that holds nothing */
+ [['venueHours', 'Courts and hours'], ['venueHours', 'Game days']].forEach(([node, page]) => {
+  if (!Object.keys(S[node] || {}).length) add('warn', 'Page reads an empty node', '“' + page + '” renders from ' + node + ', which is empty', page, 'Fill the node or retire the page'); });
+ /* 6 — work nobody owns, or nobody has touched */
+ const noOwner = T.filter(isOpen).filter(t => !(ownersOf(t) || []).length);
+ if (noOwner.length) add('bad', 'Open work with no owner', noOwner.length + ' open items have no name against them', 'Tasks', 'Assign or close them');
+ const noArea = T.filter(isOpen).filter(t => !t.area);
+ if (noArea.length) add('warn', 'Open work with no vertical', noArea.length + ' open items have no area, so they cannot be handed to a lead', 'Tasks', 'Set an area on each');
+ const stale = T.filter(isOpen).filter(t => (Date.now() - (Date.parse(t.updated || '') || Date.parse(t.created || '') || 0)) > 60 * 864e5);
+ if (stale.length) add('warn', 'Untouched for 60 days', stale.length + ' open items have had no update in two months', 'Tasks', 'Close, reassign or re-date them');
+ /* 7 — concentration: one person carrying the programme */
+ const byOwner = {}; T.filter(isOpen).forEach(t => { const o = (ownersOf(t) || [])[0]; if (o) byOwner[o] = (byOwner[o] || 0) + 1; });
+ const top = ents(byOwner).sort((a, b) => b[1] - a[1])[0], totOpen = T.filter(isOpen).length;
+ if (top && totOpen && top[1] / totOpen > 0.3)
+  add('bad', 'Work concentrated on one person', top[0] + ' holds ' + top[1] + ' of ' + totOpen + ' open items (' + Math.round(top[1] / totOpen * 100) + '%)', 'Tasks', 'Distribute to vertical leads');
+ /* 8 — Directory people who cannot sign in */
+ const noMail = P.filter(p => !String(p.email || '').trim());
+ if (noMail.length) add('warn', 'Cannot sign in', noMail.length + ' Directory people have no email', 'People', 'Add an email or mark them out of scope');
+ /* 9 — a venue with no site lead */
+ const noLead = V.filter(v => !String(v.siteLead || v.owner || '').trim() || /tbc|to be conf/i.test(v.siteLead || ''));
+ if (noLead.length) add('warn', 'Venue with no site lead', noLead.length + ' active venues have no named lead', 'Venues', 'Name a lead for each');
+ /* 10 — the volunteer gap */
+ const need = (engine().total || {}).volunteers || 0;
+ if (need && P.length && need > P.length * 3)
+  add('bad', 'Volunteer recruitment has not started', 'The model needs ' + nf(need) + ' volunteers; the Directory holds ' + nf(P.length) + ' people in every role combined', 'People', 'Open a recruitment workstream');
+ return out; }
+RENDER.health = () => {
+ const rows = hubHealth(), bad = rows.filter(r => r.sev === 'bad').length;
+ $('#topR').innerHTML = '';
+ if (!rows.length) { $('#view').innerHTML = '<div class="card"><h2>Nothing to flag</h2><p class="hint">Every check passed. This page re-runs each time you open it.</p></div>'; return; }
+ const sev = s => s === 'bad' ? '<span class="pill bad">Fix</span>' : '<span class="pill warn">Watch</span>';
+ $('#view').innerHTML = '<div class="kpis">'
+  + '<div class="kpi ' + (bad ? 'bad' : 'good') + '"><span>Needs fixing</span><b>' + bad + '</b><small>contradictions in the hub</small></div>'
+  + '<div class="kpi warn"><span>Worth watching</span><b>' + (rows.length - bad) + '</b><small>gaps, not errors</small></div></div>'
+  + '<div class="card"><div class="ch">What does not hold together<span class="sp sm">Re-checked every time this page opens</span></div>'
+  + '<p class="hint">Each line is the hub disagreeing with itself. These are not opinions; they are facts that cannot both be true.</p>'
+  + '<div class="tw"><table><thead><tr><th></th><th>Rule</th><th>What</th><th>Where</th><th>Fix</th></tr></thead><tbody>'
+  + rows.sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1)).map(r =>
+      '<tr><td>' + sev(r.sev) + '</td><td><b>' + esc(r.rule) + '</b></td><td>' + esc(r.what) + '</td><td class="sm">' + esc(r.where) + '</td><td class="sm">' + esc(r.fix) + '</td></tr>').join('')
+  + '</tbody></table></div></div>'; };
 /* ══════════ TODAY ══════════ */
 let HSEG = 'blocked';
 RENDER.home = () => {
