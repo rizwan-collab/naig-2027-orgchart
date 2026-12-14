@@ -1319,11 +1319,11 @@ const VCFG = { placeholder:'Search venues, cities, contacts', def:{ sort:'name',
  groups:[ { k:'stage', label:'Stage', get:vStage, order:['Confirmed','Contract or proposal','In the works','Backup','Other','Archived'] }, { k:'cluster', label:'Area', get:v => v.cluster || 'No area' }, { k:'lead', label:'Site lead', get:v => v.siteLead || 'No lead' }, { k:'none', label:'None', get:() => '' } ],
  views:[['cards','Cards'],['table','Table']],
  csv:() => csv('naig-venues', [['Venue','name'],['Stage',vStage],['Status','status'],['Where it stands','pipelineStatus'],['Sports',v => vSports(v).join('; ')],['Site lead','siteLead'],['Hours (weekday)','hoursWeekday'],['Hours (weekend)','hoursWeekend'],['Athletes',v => (venuePeople(v.name) || {}).athletes]], applyF('venues', VList(), VCFG)) };
-/* Their contact and the last conversation were recorded in primaryContact/primaryEmail/primaryPhone
-   and in notes long before the poc / lastContact fields existed. Read the old fields when the new
-   ones are empty, so a record filled in September does not read as blank. */
-const vPoc = v => String(v.poc || '').trim()
- || [v.primaryContact, v.primaryEmail, v.primaryPhone].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+/* Their contact lives in primaryContact / primaryEmail / primaryPhone — one place, one set of fields.
+   poc was a short-lived duplicate; its content has been merged into those three and the box removed
+   from the form, but the fallback stays so any record that still carries one is not silently dropped. */
+const vPoc = v => [v.primaryContact, v.primaryEmail, v.primaryPhone].map(x => String(x || '').trim()).filter(Boolean).join(' · ')
+ || String(v.poc || '').trim();
 const vLast = v => { const x = String(v.lastContact || '').trim(); if (x) return x;
  const lines = String(v.notes || '').split('\n').map(s => s.trim()).filter(Boolean);
  /* a dated line is one that opens with a day/month, or with the UPDATE stamp the drawer writes */
@@ -1360,7 +1360,6 @@ const VFIELDS = [['status','Status','sel',['Confirmed','Reserved','Contract Revi
  ['sports','Sports'],['hoursWeekday','Hours (Thu–Fri)'],['hoursWeekend','Hours (Sat–Sun)'],['datesAvailable','Our window','ta'],['datesReady','Access and setup','ta'],
  ['capacity','Capacity'],['fieldCount','Fields or courts'],['indoorOutdoor','Indoor or outdoor','sel',['Indoor','Outdoor','Both']],['lights','Lights'],['address','Address'],['cluster','Area'],
  ['primaryContact','Their contact — name and role'],['primaryEmail','Their email'],['primaryPhone','Their phone'],
- ['poc','Extra contact detail (shown instead of the three fields above when filled)','ta'],
  ['lastContact','Last conversation (when, what, who with)','ta'],
  ['foodPolicy','Food policy','ta'],['notes','Notes','ta']];
 function openVenue(id){ const v = Object.assign({}, S.venues[id] || {}); if (!v.name) return; const ed = canEdit(), p = venuePeople(v.name);
