@@ -809,16 +809,16 @@ const PAGES = [
  { k:'docs', label:'Documents', tab:'docs', title:'Documents', sub:() => 'Contracts, proposals and plans, linked to Drive.' },
  { k:'drive', parent:'docs', label:'Decks and Drive', tab:'docs', title:'Decks and Drive', sub:() => 'Decks, rules, plans and notes from the team Drive. Click to open in Drive.' },
  { k:'deck', parent:'docs', label:'Meeting decks', tab:'docs', title:'Meeting decks', sub:() => 'Review meeting decks in the hub. Share the link with anyone who has hub access.' },
- { k:'briefs', parent:'docs', label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.', empty:() => !arr(S.briefs).length },
+ { k:'briefs', parent:'docs', label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.' },
  { k:'health', label:'Health check', tab:'plan', title:'Health check', sub:() => 'Where the hub disagrees with itself.', badge:() => { try { const n = hubHealth().filter(r => r.sev === 'bad').length; return n ? [n,'bad'] : null; } catch(e) { return null; } } },
- { k:'log', parent:'health', label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.', empty:() => !arr(S.activityLog).length }
+ { k:'log', parent:'health', label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.', empty:() => !arr(S.log).length }
 ];
 const pageOf = k => PAGES.find(p => p.k === k);
 /* the newest "updated" stamp on whatever a page reads, so the header can say when it last changed */
 const PAGENODE = { venues:'venues', vdir:'venues', siteplan:'venues', map:'venues', courts:'lines', days:'m2m',
  tasks:'tasks', program:'program', scope:'scope', food:'food', hotels:'hotels', transport:'transportModel',
  flights:'arrivals', intake:'vendors', docs:'docs', drive:'docs', briefs:'briefs', people:'prospects',
- rnr:'prospects', access:'prospects', budget:'budget', log:'activityLog' };
+ rnr:'prospects', access:'prospects', budget:'budget', log:'log' };
 function pageUpdated(k){ const n = PAGENODE[k]; if (!n) return '';
  let best = ''; arr(S[n]).forEach(r => { const u = String((r && r.updated) || '').slice(0, 10); if (u > best) best = u; });
  return best ? fmtD(best) : ''; }
@@ -1051,8 +1051,12 @@ function hubHealth(){
  const byName = {}; P.filter(p => !p.archived).forEach(p => { const n = nrm(p.name); if (!n) return; (byName[n] = byName[n] || []).push(p); });
  ents(byName).filter(([n, l]) => l.length > 1).forEach(([n, l]) =>
   add('warn', 'Duplicate Directory record', l.length + ' records: ' + l.map(x => x.email || 'no email').join(', '), l[0].name, 'Merge, keep one, move the other email to altEmails'));
- /* 5 — a page reading a node that holds nothing */
- [['arrivals', 'Flights and pickups'], ['briefs', 'Weekly briefs'], ['activityLog', 'Change log']].forEach(([node, page]) => {
+ /* 5 — a page reading a node that holds nothing.
+    These are STATE keys (S.log), not Firebase paths (activityLog) — PATHS maps one to the other,
+    and naming the path here is the mistake that made this rule flag healthy pages twice before.
+    A key that is not in S at all is a coding error, so it is reported as one rather than as empty. */
+ [['arrivals', 'Flights and pickups'], ['log', 'Change log']].forEach(([node, page]) => {
+  if (S[node] === undefined) { add('bad', 'Health rule points at nothing', 'This rule checks S.' + node + ', which does not exist — the rule is wrong, not the page', page, 'Fix the key in hubHealth rule 5'); return; }
   if (!Object.keys(S[node] || {}).length) add('warn', 'Page reads an empty node', '“' + page + '” renders from ' + node + ', which is empty', page, 'Fill the node or retire the page'); });
  /* 6 — work nobody owns, or nobody has touched */
  const noOwner = T.filter(isOpen).filter(t => !(ownersOf(t) || []).length);
@@ -2987,7 +2991,9 @@ function weeklyOpen(){ const wk = wkKey(), areas = rdAreas(), W = (S.plan.weekly
   RENDER.home = (...a) => { const r = _hs(...a); try { const v = $('#view'); if (!v || $('#stCard')) return r;
     const dk = (S.decks || {})['toronto-logistics'] || {}, boxes = arr(dk.statusBoxes);
     if (boxes.length) { const el = document.createElement('div');
-      el.innerHTML = '<div class="card" id="stCard"><div class="vdHead"><h2>Logistics status</h2><a class="btn" href="?tab=deck&deck=toronto-logistics">Open the deck →</a></div><div class="stG">' + boxes.map(b => '<div class="stB" style="border-top-color:' + esc(b.color || '#1F3A5F') + '"><div class="stT">' + esc(b.title || '') + '</div><ul>' + arr(b.items).map(x => '<li><b>' + esc(x[0] || '') + '</b> ' + esc(x[1] || '') + '</li>').join('') + '</ul></div>').join('') + '</div></div>';
+      /* this text is hand-written in the deck, so say when it was written — otherwise it reads as live */
+      const asOf = fmtD(dk.updated || dk.asOf || '');
+      el.innerHTML = '<div class="card" id="stCard"><div class="vdHead"><h2>Logistics status' + (asOf ? ' <span style="font-weight:400;opacity:.6">· written ' + esc(asOf) + '</span>' : '') + '</h2><a class="btn" href="?tab=deck&deck=toronto-logistics">Open the deck →</a></div><div class="stG">' + boxes.map(b => '<div class="stB" style="border-top-color:' + esc(b.color || '#1F3A5F') + '"><div class="stT">' + esc(b.title || '') + '</div><ul>' + arr(b.items).map(x => '<li><b>' + esc(x[0] || '') + '</b> ' + esc(x[1] || '') + '</li>').join('') + '</ul></div>').join('') + '</div></div>';
       const kp = v.querySelector('.kpis'); if (kp && kp.nextSibling) v.insertBefore(el.firstChild, kp.nextSibling); else v.insertBefore(el.firstChild, v.firstChild); }
     const mine = [...v.querySelectorAll('.row > .card')].find(c => /^On you/.test(c.textContent.trim()));
     if (mine && $('#stCard')) { mine.id = 'mineCard'; const st = $('#stCard'); v.insertBefore(mine, st.nextSibling); }
