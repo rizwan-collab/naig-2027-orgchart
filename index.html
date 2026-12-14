@@ -774,56 +774,72 @@ function taskRow(t){ const b = bucket(t), d = due(t), sx = ST[t.status] || [t.st
   + '<div class="r">' + dueTxt + '</div></div>'; }
 
 /* ══════════ navigation ══════════ */
+/* Thirteen pages in the left menu. Everything else is a sub-tab of one of them (parent:'<k>'),
+   so every old ?tab=<k> link still works and nothing was deleted. A page with empty:() returning
+   true is hidden from the menu until it has data. */
 const PAGES = [
- { g:'Overview' },
+ { g:'Start' },
  { k:'home', label:'Today', tab:'dashboard', title:'Today', sub:() => daysTo() },
- { g:'Work' },
- { k:'tasks', label:'Tasks', tab:'tasks', title:'Tasks', sub:() => 'Every task, with filters. Done and cancelled items are hidden unless you turn them on.', badge:() => { const n = taskList().filter(t => ['overdue','blocked'].includes(bucket(t))).length; return n ? [n,'bad'] : null; } },
+ { k:'tasks', label:'My work', tab:'tasks', title:'Tasks', sub:() => 'Every task, with filters. Done and cancelled items are hidden unless you turn them on.', badge:() => { const n = taskList().filter(t => ['overdue','blocked'].includes(bucket(t))).length; return n ? [n,'bad'] : null; } },
  { id:'pmo', label:'PMO weekly sync', tab:'tasks', tiers:['admin','core','lead'], href:'pmo.html' },   // link-only entry: no k, so the router never tries to render it
- { k:'plan', label:'Milestones', tab:'plan', title:'Milestones', sub:() => 'Project plan milestones by phase and department.' },
- { k:'gantt', more:true, label:'Gantt', tab:'plan', title:'Gantt', sub:() => 'Every task and milestone on one timeline, with owners, progress and dependencies.' },
- { k:'raid', more:true, label:'RAID log', tab:'plan', title:'RAID log', sub:() => 'Risks, actions, issues and decisions, each with an owner and a date.' },
- { k:'raci', more:true, label:'RACI', tab:'plan', title:'RACI', sub:() => 'Who is Responsible, Accountable, Consulted and Informed for each workstream.' },
- { g:'Games' },
+ { g:'The games' },
  { k:'venues', label:'Venues', tab:'venues', title:'Venues', sub:() => 'Active venues by stage, with the people split at each one.', badge:() => [arr(S.venues).filter(v => !v.archived && v.name).length] },
- { k:'program', label:'Sports and slots', tab:'sports', title:'Sports and slots', sub:() => 'The slot sheet: every event, its venue and slots. Headcount comes from here.' },
- { k:'scope', label:'Sports scope', tab:'scope', title:'Sports scope', sub:() => 'What each sport needs: space, setting, sessions and leads.' },
- { k:'courts', label:'Courts and hours', tab:'sports', title:'Courts and hours', sub:() => 'Play hours and courts or fields per day. Costs are on Budget.' },
- { k:'days', label:'Game days', tab:'sports', title:'Game days', sub:() => 'Minute by minute plan for each day.' },
- { g:'Logistics' },
- { k:'hotels', label:'Hotels', tab:'hotels', title:'Hotels', sub:() => 'Room blocks against what we need. Rates are on Budget.' },
- { k:'transport', label:'Transportation', tab:'transport', title:'Transportation', sub:() => 'Transport plan, shuttle loops, flights and jamatkhanas.' },
- { k:'vdir', label:'Venue directory', tab:'venues', title:'Venue directory', sub:() => 'Who is who at each venue: Site Management coordinates, then every lead and outside stakeholder.' },
- { k:'siteplan', label:'Site plans', tab:'venues', title:'Site plans', sub:() => 'Floor plans for indoor sites and satellite views for outdoor sites. Place tents, food, medical and more, then print for the plotting exercise.' },
- { k:'map', label:'Map and travel', tab:'transport', title:'Map and travel', sub:() => 'Venues, hotels, jamatkhanas and airports, with drive times.' },
- { k:'flights', label:'Flights and pickups', tab:'transport', title:'Flights and pickups', sub:() => 'Athlete arrivals and everyone we pick up, with live flight status.', badge:() => { const n = arr(S.arrivals).filter(a => a.pickup === 'Yes' && !a.assigned && a.status !== 'Cancelled').length; return n ? [n, 'warn'] : null; } },
+ { k:'vdir', parent:'venues', label:'Contacts', tab:'venues', title:'Venue directory', sub:() => 'Who is who at each venue: Site Management coordinates, then every lead and outside stakeholder.' },
+ { k:'courts', parent:'venues', label:'Courts and hours', tab:'sports', title:'Courts and hours', sub:() => 'Play hours and courts or fields per day. Costs are on Budget.' },
+ { k:'days', parent:'venues', label:'Game days', tab:'sports', title:'Game days', sub:() => 'Minute by minute plan for each day.' },
+ { k:'siteplan', parent:'venues', label:'Site plans', tab:'venues', title:'Site plans', sub:() => 'Floor plans for indoor sites and satellite views for outdoor sites. Place tents, food, medical and more, then print for the plotting exercise.' },
+ { k:'map', parent:'venues', label:'Map and travel', tab:'transport', title:'Map and travel', sub:() => 'Venues, hotels, jamatkhanas and airports, with drive times.' },
+ { k:'intake', parent:'venues', label:'Rentals and signage', tab:'vendors', title:'Rentals and signage', sub:() => 'Requests and trackers. No prices here.' },
+ { k:'program', label:'Sports', tab:'sports', title:'Sports and slots', sub:() => 'The slot sheet: every event, its venue and slots. Headcount comes from here.' },
+ { k:'scope', parent:'program', label:'What each sport needs', tab:'scope', title:'Sports scope', sub:() => 'What each sport needs: space, setting, sessions and leads.' },
  { k:'food', label:'Food', tab:'budget', alt:'venues', title:'Food', sub:() => 'What we serve, day by meal. Costs show when budget numbers are on.' },
- { k:'intake', label:'Rentals and signage', tab:'vendors', title:'Rentals and signage', sub:() => 'Requests and trackers. No prices here.' },
- { g:'Money' },
+ { k:'hotels', label:'Hotels', tab:'hotels', title:'Hotels', sub:() => 'Room blocks against what we need. Rates are on Budget.' },
+ { k:'transport', label:'Transport', tab:'transport', title:'Transportation', sub:() => 'Transport plan, shuttle loops, flights and jamatkhanas.' },
+ { k:'flights', parent:'transport', label:'Flights and pickups', tab:'transport', title:'Flights and pickups', sub:() => 'Athlete arrivals and everyone we pick up, with live flight status.', empty:() => !arr(S.arrivals).length, badge:() => { const n = arr(S.arrivals).filter(a => a.pickup === 'Yes' && !a.assigned && a.status !== 'Cancelled').length; return n ? [n, 'warn'] : null; } },
+ { g:'The plan' },
+ { k:'plan', label:'Plan', tab:'plan', title:'Milestones', sub:() => 'Project plan milestones by phase and department.' },
+ { k:'gantt', parent:'plan', label:'Gantt', tab:'plan', title:'Gantt', sub:() => 'Every task and milestone on one timeline, with owners, progress and dependencies.' },
+ { k:'raid', parent:'plan', label:'RAID log', tab:'plan', title:'RAID log', sub:() => 'Risks, actions, issues and decisions, each with an owner and a date.' },
+ { k:'raci', parent:'plan', label:'RACI', tab:'plan', title:'RACI', sub:() => 'Who is Responsible, Accountable, Consulted and Informed for each workstream.' },
+ { k:'people', label:'People', tab:'orgchart', title:'People and org chart', sub:() => 'The directory and who reports to whom.' },
+ { k:'rnr', parent:'people', label:'Roles and duties', tab:'orgchart', title:'Roles and duties', sub:() => 'What each role owns in every vertical, who it escalates to, and time needed.' },
+ { k:'access', parent:'people', label:'Access', tab:'orgchart', manage:true, title:'Access', sub:() => 'Who can see and edit what, and pending requests.', badge:() => { const n = arr(S.accessRequests).filter(r => r.status === 'pending').length; return n ? [n,'bad'] : null; } },
  { k:'budget', label:'Budget', tab:'budget', title:'Budget', sub:() => 'Categories, venue costs and vendors. Numbers stay hidden until you show them.' },
  { g:'Reference' },
- { k:'docs', more:true, label:'Documents', tab:'docs', title:'Documents', sub:() => 'Contracts, proposals and plans, linked to Drive.' },
- { k:'drive', more:true, label:'Decks and Drive', tab:'docs', title:'Decks and Drive', sub:() => 'Decks, rules, plans and notes from the team Drive. Click to open in Drive.' },
- { k:'deck', label:'Meeting decks', tab:'docs', title:'Meeting decks', sub:() => 'Review meeting decks in the hub. Share the link with anyone who has hub access.' },
- { k:'people', label:'People and org chart', tab:'orgchart', title:'People and org chart', sub:() => 'The directory and who reports to whom.' },
- { k:'rnr', more:true, label:'Roles and duties', tab:'orgchart', title:'Roles and duties', sub:() => 'What each role owns in every vertical, who it escalates to, and time needed.' },
- { k:'access', label:'Access', tab:'orgchart', manage:true, title:'Access', sub:() => 'Who can see and edit what, and pending requests.', badge:() => { const n = arr(S.accessRequests).filter(r => r.status === 'pending').length; return n ? [n,'bad'] : null; } },
- { k:'briefs', more:true, label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.' },
- { k:'log', more:true, label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.' },
- { k:'health', more:true, label:'Health check', tab:'plan', title:'Health check', sub:() => 'Where the hub disagrees with itself.', badge:() => { try { const n = hubHealth().filter(r => r.sev === 'bad').length; return n ? [n,'bad'] : null; } catch(e) { return null; } } }
+ { k:'docs', label:'Documents', tab:'docs', title:'Documents', sub:() => 'Contracts, proposals and plans, linked to Drive.' },
+ { k:'drive', parent:'docs', label:'Decks and Drive', tab:'docs', title:'Decks and Drive', sub:() => 'Decks, rules, plans and notes from the team Drive. Click to open in Drive.' },
+ { k:'deck', parent:'docs', label:'Meeting decks', tab:'docs', title:'Meeting decks', sub:() => 'Review meeting decks in the hub. Share the link with anyone who has hub access.' },
+ { k:'briefs', parent:'docs', label:'Weekly briefs', tab:'brief', title:'Weekly briefs', sub:() => 'Leadership updates, newest first.', empty:() => !arr(S.briefs).length },
+ { k:'health', label:'Health check', tab:'plan', title:'Health check', sub:() => 'Where the hub disagrees with itself.', badge:() => { try { const n = hubHealth().filter(r => r.sev === 'bad').length; return n ? [n,'bad'] : null; } catch(e) { return null; } } },
+ { k:'log', parent:'health', label:'Change log', tab:'changelog', title:'Change log', sub:() => 'Every edit made in the hub.', empty:() => !arr(S.activityLog).length }
 ];
 const pageOf = k => PAGES.find(p => p.k === k);
+/* the newest "updated" stamp on whatever a page reads, so the header can say when it last changed */
+const PAGENODE = { venues:'venues', vdir:'venues', siteplan:'venues', map:'venues', courts:'lines', days:'m2m',
+ tasks:'tasks', program:'program', scope:'scope', food:'food', hotels:'hotels', transport:'transportModel',
+ flights:'arrivals', intake:'vendors', docs:'docs', drive:'docs', briefs:'briefs', people:'prospects',
+ rnr:'prospects', access:'prospects', budget:'budget', log:'activityLog' };
+function pageUpdated(k){ const n = PAGENODE[k]; if (!n) return '';
+ let best = ''; arr(S[n]).forEach(r => { const u = String((r && r.updated) || '').slice(0, 10); if (u > best) best = u; });
+ return best ? fmtD(best) : ''; }
+/* a page is hidden from the menu only when its own empty() says so and it is not the page you are on */
+const hidden = p => { if (!p.empty) return false; try { return p.empty() && p.k !== cur; } catch(e) { return false; } };
+/* the family a page belongs to: its parent plus every child, in order */
+const family = k => { const p = pageOf(k); if (!p) return []; const top = p.parent || p.k;
+ return PAGES.filter(x => x.k && (x.k === top || x.parent === top) && allowed(x) && !hidden(x)); };
 function allowed(p){ if (!p.tab || !S.perms) return true; if (p.tiers && !p.tiers.includes(S.perms.tier)) return false; if (p.manage && !S.perms.manage) return false; const t = S.perms.tabs; return t.has(p.tab) || (p.tab === 'sports' && t.has('venues')) || (p.alt && t.has(p.alt)); }
 let cur = 'home';
 let NAVMORE = false;
-function buildNav(){ let h = '', g = null, mh = '', mOn = false;
- PAGES.forEach(p => { if (p.g) { g = p.g; return; } if (!allowed(p)) return;
-  const b = p.badge && p.badge(), a = p.href ? '<a href="' + p.href + '">' + esc(p.label) + ' ↗</a>' : '<a data-k="' + p.k + '" class="' + (p.k === cur ? 'on' : '') + '">' + esc(p.label) + (b ? '<span class="bd ' + (b[1] || '') + '">' + b[0] + '</span>' : '') + '</a>';
-  if (p.more) { mh += a; if (p.k === cur) mOn = true; return; }
+function buildNav(){ let h = '', g = null;
+ const curTop = (pageOf(cur) || {}).parent || cur;
+ PAGES.forEach(p => { if (p.g) { g = p.g; return; } if (p.parent) return; if (!allowed(p) || hidden(p)) return;
+  /* a parent lights up when you are on any of its sub-tabs, and carries its children's badges too */
+  const kids = PAGES.filter(x => x.parent === p.k && allowed(x) && !hidden(x));
+  let b = p.badge && p.badge();
+  if (!b) { for (const kid of kids) { const kb = kid.badge && kid.badge(); if (kb) { b = kb; break; } } }
+  const a = p.href ? '<a href="' + p.href + '">' + esc(p.label) + ' ↗</a>' : '<a data-k="' + p.k + '" class="' + (p.k === curTop ? 'on' : '') + '">' + esc(p.label) + (b ? '<span class="bd ' + (b[1] || '') + '">' + b[0] + '</span>' : '') + '</a>';
   if (g) { h += '<div class="grp">' + g + '</div>'; g = null; } h += a; });
- /* Less-used pages (flagged more:true in PAGES) sit in a collapsed More group so the main menu stays short. */
- if (mh) h += '<details class="navMore"' + (mOn || NAVMORE ? ' open' : '') + '><summary class="grp">More</summary>' + mh + '</details>';
- $('#nav').innerHTML = h; const dm = $('#nav details'); if (dm) dm.ontoggle = () => { NAVMORE = dm.open; }; }
+ $('#nav').innerHTML = h; }
 $('#nav').onclick = e => { const a = e.target.closest('a[data-k]'); if (!a) return; go(a.dataset.k); $('#side').classList.remove('open'); };
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 const LEGACY = { dashboard:'home', orgchart:'people', sports:'program', brief:'briefs', changelog:'log', m2m:'days', vendors:'intake', transport:'transport', plan:'plan', tasks:'tasks', venues:'venues', hotels:'hotels', docs:'docs', budget:'budget', scope:'scope', food:'food' };
@@ -837,10 +853,26 @@ function route(soft){
  if (q.get('v')) { try { const st = JSON.parse(decodeURIComponent(escape(atob(q.get('v').replace(/-/g,'+').replace(/_/g,'/'))))); FS[k] = Object.assign(fstate(k, {}), st); fsave(k); } catch(e) {} const u = new URL(location); u.searchParams.delete('v'); history.replaceState({}, '', u); }
  if (q.get('taskPerson') || q.get('taskAttention')) { fstate('tasks', {}); FS.tasks.f = {}; FS.tasks.q = ''; if (q.get('taskPerson')) FS.tasks.f.owner = [q.get('taskPerson')]; if (q.get('taskAttention')) FS.tasks.f.due = ['Overdue','Blocked']; fsave('tasks'); k = 'tasks'; p = pageOf('tasks'); const u = new URL(location); u.searchParams.delete('taskPerson'); u.searchParams.delete('taskAttention'); u.searchParams.set('tab','tasks'); history.replaceState({}, '', u); }
  scApplyDays(); scBar();
- cur = k; $('#pageTitle').textContent = p.title; $('#pageSub').textContent = p.sub ? p.sub() : ''; document.title = p.title + ' · NAIG 2027 Logistics';
+ cur = k; $('#pageTitle').textContent = p.title;
+ /* every page carries the same header shape: what it is for, who owns it, when it last changed.
+    Owners live in Firebase at plan/pageOwners/<k> so they can be set without a deploy. */
+ { let s = p.sub ? p.sub() : '';
+   const own = ((S.plan || {}).pageOwners || {})[p.parent || p.k];
+   if (own) s += ' · Owner: ' + own;
+   const u = pageUpdated(p.k); if (u) s += ' · Updated ' + u;
+   $('#pageSub').textContent = s; } document.title = p.title + ' · NAIG 2027 Logistics';
  const y = window.scrollY; $('#topR').innerHTML = '';
  try { RENDER[k]();
  } catch(e) { console.error(e); $('#view').innerHTML = '<div class="empty">This page hit an error: ' + esc(e.message) + '</div>'; }
+ /* sub-tabs: the pages that used to be separate menu entries now sit along the top of their parent */
+ try { const fam = family(k);
+  if (fam.length > 1) { $('#view').insertAdjacentHTML('afterbegin',
+   '<div id="subTabs" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px">'
+   + fam.map(p => '<button type="button" class="btn sm' + (p.k === k ? ' on' : '') + '" data-sk="' + p.k + '"'
+     + (p.k === k ? ' style="background:var(--ink,#1d2b3a);color:#fff;border-color:var(--ink,#1d2b3a)"' : '')
+     + '>' + esc(p.label) + '</button>').join('') + '</div>');
+   $('#subTabs').onclick = e => { const b = e.target.closest('button[data-sk]'); if (b) go(b.dataset.sk); }; }
+ } catch(e) { console.error(e); }
  fbind(); collapsers(k); try { infoize(); } catch(e) {} if (soft) window.scrollTo(0, y);
  if (q.get('task') && !$('#drawer').classList.contains('open')) openTask(q.get('task'));
 }
@@ -1018,11 +1050,11 @@ function hubHealth(){
   const own = nrm(v.sports || ''), bad = Object.keys(v.headcount.bySport).filter(sp => own && base(sp) && own.indexOf(base(sp)) < 0);
   if (bad.length && own) add('bad', 'Headcount does not match the venue', 'Carries ' + bad.join(', ') + ' but the venue lists “' + String(v.sports || '').slice(0, 40) + '”', v.name, 'Clear or correct the headcount'); });
  /* 4 — two Directory records for one person */
- const byName = {}; P.forEach(p => { const n = nrm(p.name); if (!n) return; (byName[n] = byName[n] || []).push(p); });
+ const byName = {}; P.filter(p => !p.archived).forEach(p => { const n = nrm(p.name); if (!n) return; (byName[n] = byName[n] || []).push(p); });
  ents(byName).filter(([n, l]) => l.length > 1).forEach(([n, l]) =>
   add('warn', 'Duplicate Directory record', l.length + ' records: ' + l.map(x => x.email || 'no email').join(', '), l[0].name, 'Merge, keep one, move the other email to altEmails'));
  /* 5 — a page reading a node that holds nothing */
- [['venueHours', 'Courts and hours'], ['venueHours', 'Game days']].forEach(([node, page]) => {
+ [['arrivals', 'Flights and pickups'], ['briefs', 'Weekly briefs'], ['activityLog', 'Change log']].forEach(([node, page]) => {
   if (!Object.keys(S[node] || {}).length) add('warn', 'Page reads an empty node', '“' + page + '” renders from ' + node + ', which is empty', page, 'Fill the node or retire the page'); });
  /* 6 — work nobody owns, or nobody has touched */
  const noOwner = T.filter(isOpen).filter(t => !(ownersOf(t) || []).length);
@@ -1037,7 +1069,7 @@ function hubHealth(){
  if (top && totOpen && top[1] / totOpen > 0.3)
   add('bad', 'Work concentrated on one person', top[0] + ' holds ' + top[1] + ' of ' + totOpen + ' open items (' + Math.round(top[1] / totOpen * 100) + '%)', 'Tasks', 'Distribute to vertical leads');
  /* 8 — Directory people who cannot sign in */
- const noMail = P.filter(p => !String(p.email || '').trim());
+ const noMail = P.filter(p => !p.archived && !String(p.email || '').trim());
  if (noMail.length) add('warn', 'Cannot sign in', noMail.length + ' Directory people have no email', 'People', 'Add an email or mark them out of scope');
  /* 9 — a venue with no site lead */
  const noLead = V.filter(v => !String(v.siteLead || v.owner || '').trim() || /tbc|to be conf/i.test(v.siteLead || ''));
