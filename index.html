@@ -867,9 +867,8 @@ function route(soft){
  try { const fam = family(k);
   if (fam.length > 1) { $('#view').insertAdjacentHTML('afterbegin',
    '<div id="subTabs" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px">'
-   + fam.map(p => '<button type="button" class="btn sm' + (p.k === k ? ' on' : '') + '" data-sk="' + p.k + '"'
-     + (p.k === k ? ' style="background:var(--ink,#1d2b3a);color:#fff;border-color:var(--ink,#1d2b3a)"' : '')
-     + '>' + esc(p.label) + '</button>').join('') + '</div>');
+   + fam.map(p => '<button type="button" class="btn sm' + (p.k === k ? ' pri' : '') + '" data-sk="' + p.k + '">'
+     + esc(p.label) + '</button>').join('') + '</div>');
    $('#subTabs').onclick = e => { const b = e.target.closest('button[data-sk]'); if (b) go(b.dataset.sk); }; }
  } catch(e) { console.error(e); }
  fbind(); collapsers(k); try { infoize(); } catch(e) {} if (soft) window.scrollTo(0, y);
