@@ -1293,12 +1293,16 @@ RENDER.venues = () => {
  else h += groups.map(([g, rs]) => '<div class="card">' + (g ? '<h2>' + esc(g) + ' <span class="pill ' + vCls(g) + '">' + rs.length + '</span></h2>' : '') + '<div class="vgrid" style="margin-top:12px">' + rs.map(v => { const p = venuePeople(v.name);
   return '<div class="vc" data-venue="' + esc(v._id) + '"><h3>' + esc(v.name) + '</h3><div class="kv">' + esc(vSports(v).join(', ') || v.type || '') + '</div><div><span class="pill ' + vCls(vStage(v)) + '">' + esc(v.status || '—') + '</span></div>'
    + (v.hoursWeekday || v.hoursWeekend ? '<div class="kv"><b>Hours</b> ' + esc(noMoney([v.hoursWeekday, v.hoursWeekend].filter(Boolean).join(' · '))) + '</div>' : '') + (v.siteLead ? '<div class="kv"><b>Site lead</b> ' + esc(v.siteLead) + '</div>' : '')
+   + (v.poc ? '<div class="kv"><b>Contact</b> ' + esc(v.poc) + '</div>' : '')
+   + (v.rentalFee ? '<div class="kv"><b>Cost</b> ' + esc(unlocked() ? String(v.rentalFee).slice(0, 110) : 'hidden') + '</div>' : '')
+   + (v.lastContact ? '<div class="kv"><b>Last contact</b> ' + esc(v.lastContact) + '</div>' : '')
    + (p && p.athletes ? '<div class="ppl"><b>' + nf(p.athletes) + '</b> athletes · <b>' + nf(p.onSite) + '</b> on site</div>' : '') + '</div>'; }).join('') + '</div></div>').join('');
  h += hoursMatrixHTML();
  $('#view').innerHTML = h || '<div class="empty">No venues match.</div>';
  hoursMatrixBind();
 };
-const VFIELDS = [['status','Status','sel',['Confirmed','Reserved','Contract Review','In Works','In Conversation','Identified','Backup','Declined','Not Available','Not Selected','Dropped']],['pipelineStatus','Where it stands'],['siteLead','Site lead','sel',[]],['sports','Sports'],['hoursWeekday','Hours (Thu–Fri)'],['hoursWeekend','Hours (Sat–Sun)'],['datesAvailable','Our window','ta'],['datesReady','Access and setup','ta'],
+const VFIELDS = [['status','Status','sel',['Confirmed','Reserved','Contract Review','In Works','In Conversation','Identified','Backup','Declined','Not Available','Not Selected','Dropped']],['pipelineStatus','Where it stands'],['siteLead','Site lead','sel',[]],
+ ['poc','Their contact (name, role, email, phone)','ta'],['lastContact','Last contact (when, what, who with)','ta'],['sports','Sports'],['hoursWeekday','Hours (Thu–Fri)'],['hoursWeekend','Hours (Sat–Sun)'],['datesAvailable','Our window','ta'],['datesReady','Access and setup','ta'],
  ['capacity','Capacity'],['fieldCount','Fields or courts'],['indoorOutdoor','Indoor or outdoor','sel',['Indoor','Outdoor','Both']],['lights','Lights'],['address','Address'],['cluster','Area'],['primaryContact','Contact'],['primaryEmail','Contact email'],['primaryPhone','Contact phone'],['foodPolicy','Food policy','ta'],['notes','Notes','ta']];
 function openVenue(id){ const v = Object.assign({}, S.venues[id] || {}); if (!v.name) return; const ed = canEdit(), p = venuePeople(v.name);
  const f = VFIELDS.map(x => x[0] === 'siteLead' ? [x[0], x[1], 'sel', people()] : x);
