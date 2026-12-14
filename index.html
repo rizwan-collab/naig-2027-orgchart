@@ -859,7 +859,6 @@ function route(soft){
  { let s = p.sub ? p.sub() : '';
    const own = ((S.plan || {}).pageOwners || {})[p.parent || p.k];
    if (own) s += ' · Owner: ' + own;
-   const u = pageUpdated(p.k); if (u) s += ' · Updated ' + u;
    $('#pageSub').textContent = s; } document.title = p.title + ' · NAIG 2027 Logistics';
  const y = window.scrollY; $('#topR').innerHTML = '';
  try { RENDER[k]();
@@ -1320,8 +1319,18 @@ const VCFG = { placeholder:'Search venues, cities, contacts', def:{ sort:'name',
 RENDER.venues = () => {
  const { st, bar, groups } = filtered('venues', VList(), VCFG);
  let h = bar;
- if (st.view === 'table') h += '<div class="card"><div class="tw"><table><thead><tr><th>Venue</th><th>Stage</th><th>Sports</th><th>Hours</th><th>Site lead</th><th class="n">Athletes</th><th class="n">On site</th></tr></thead><tbody>'
-  + groups.map(([g, rs]) => (g ? '<tr class="tot"><td colspan="7">' + esc(g) + ' · ' + rs.length + '</td></tr>' : '') + rs.map(v => { const p = venuePeople(v.name); return '<tr class="cl" data-venue="' + esc(v._id) + '"><td><b>' + esc(v.name) + '</b><br><small>' + esc(noMoney(v.status || '')) + '</small></td><td><span class="pill ' + vCls(vStage(v)) + '">' + vStage(v) + '</span></td><td>' + esc(vSports(v).join(', ')) + '</td><td class="sm">' + esc(noMoney([v.hoursWeekday, v.hoursWeekend].filter(Boolean).join(' · '))) + '</td><td>' + esc(v.siteLead || '') + '</td><td class="n">' + (p ? nf(p.athletes) : '') + '</td><td class="n">' + (p ? nf(p.onSite) : '') + '</td></tr>'; }).join('')).join('') + '</tbody></table></div></div>';
+ /* Table view: one line per venue — what it is, where it stands, when we have it, who holds it.
+    The stage pill already says the stage, so the raw status string is not repeated underneath. */
+ if (st.view === 'table') h += '<div class="card"><div class="tw"><table><thead><tr><th>Venue</th><th>Stage</th><th>Sports</th><th>Hours</th><th>Who holds it</th><th class="n">Athletes</th><th class="n">On site</th></tr></thead><tbody>'
+  + groups.map(([g, rs]) => (g ? '<tr class="tot"><td colspan="7">' + esc(g) + ' · ' + rs.length + '</td></tr>' : '') + rs.map(v => { const p = venuePeople(v.name);
+   const hrs = [v.hoursWeekday ? 'Thu–Fri ' + v.hoursWeekday : '', v.hoursWeekend ? 'Sat–Sun ' + v.hoursWeekend : ''].filter(Boolean);
+   const who = [v.siteLead ? esc(v.siteLead) : '', v.poc ? '<small>' + esc(String(v.poc).split(/[,\n]/)[0]) + '</small>' : ''].filter(Boolean).join('<br>');
+   return '<tr class="cl" data-venue="' + esc(v._id) + '"><td><b>' + esc(v.name) + '</b>' + (v.location ? '<br><small>' + esc(v.location) + '</small>' : '') + '</td>'
+    + '<td><span class="pill ' + vCls(vStage(v)) + '">' + vStage(v) + '</span></td>'
+    + '<td class="sm">' + esc(vSports(v).join(', ')) + '</td>'
+    + '<td class="sm">' + (hrs.length ? hrs.map(x => esc(noMoney(x))).join('<br>') : '<span style="opacity:.45">—</span>') + '</td>'
+    + '<td class="sm">' + (who || '<span style="opacity:.45">—</span>') + '</td>'
+    + '<td class="n">' + (p && p.athletes ? nf(p.athletes) : '') + '</td><td class="n">' + (p && p.onSite ? nf(p.onSite) : '') + '</td></tr>'; }).join('')).join('') + '</tbody></table></div></div>';
  else h += groups.map(([g, rs]) => '<div class="card">' + (g ? '<h2>' + esc(g) + ' <span class="pill ' + vCls(g) + '">' + rs.length + '</span></h2>' : '') + '<div class="vgrid" style="margin-top:12px">' + rs.map(v => { const p = venuePeople(v.name);
   return '<div class="vc" data-venue="' + esc(v._id) + '"><h3>' + esc(v.name) + '</h3><div class="kv">' + esc(vSports(v).join(', ') || v.type || '') + '</div><div><span class="pill ' + vCls(vStage(v)) + '">' + esc(v.status || '—') + '</span></div>'
    + (v.hoursWeekday || v.hoursWeekend ? '<div class="kv"><b>Hours</b> ' + esc(noMoney([v.hoursWeekday, v.hoursWeekend].filter(Boolean).join(' · '))) + '</div>' : '') + (v.siteLead ? '<div class="kv"><b>Site lead</b> ' + esc(v.siteLead) + '</div>' : '')
