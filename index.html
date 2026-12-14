@@ -1013,7 +1013,9 @@ function hubHealth(){
   .forEach(v => add('bad', 'Secured venue with no address', 'Status is “' + (v.status || '') + '” but the address is empty', v.name, 'Add the street address'));
  /* 3 — a venue whose headcount sports do not match its own sports */
  V.filter(v => v.headcount && v.headcount.bySport).forEach(v => {
-  const own = nrm(v.sports || ''), bad = Object.keys(v.headcount.bySport).filter(sp => own && nrm(sp) && own.indexOf(nrm(sp)) < 0);
+  /* compare on the base sport, so "Cricket (Hardball)" matches a venue listing "Cricket (2 men's grounds)" */
+  const base = s => nrm(String(s).replace(/\(.*?\)/g, ''));
+  const own = nrm(v.sports || ''), bad = Object.keys(v.headcount.bySport).filter(sp => own && base(sp) && own.indexOf(base(sp)) < 0);
   if (bad.length && own) add('bad', 'Headcount does not match the venue', 'Carries ' + bad.join(', ') + ' but the venue lists “' + String(v.sports || '').slice(0, 40) + '”', v.name, 'Clear or correct the headcount'); });
  /* 4 — two Directory records for one person */
  const byName = {}; P.forEach(p => { const n = nrm(p.name); if (!n) return; (byName[n] = byName[n] || []).push(p); });
@@ -1025,7 +1027,7 @@ function hubHealth(){
  /* 6 — work nobody owns, or nobody has touched */
  const noOwner = T.filter(isOpen).filter(t => !(ownersOf(t) || []).length);
  if (noOwner.length) add('bad', 'Open work with no owner', noOwner.length + ' open items have no name against them', 'Tasks', 'Assign or close them');
- const noArea = T.filter(isOpen).filter(t => !t.area);
+ const noArea = T.filter(isOpen).filter(t => !String(t.vertical || t.department || t.scopeArea || '').trim());
  if (noArea.length) add('warn', 'Open work with no vertical', noArea.length + ' open items have no area, so they cannot be handed to a lead', 'Tasks', 'Set an area on each');
  const stale = T.filter(isOpen).filter(t => (Date.now() - (Date.parse(t.updated || '') || Date.parse(t.created || '') || 0)) > 60 * 864e5);
  if (stale.length) add('warn', 'Untouched for 60 days', stale.length + ' open items have had no update in two months', 'Tasks', 'Close, reassign or re-date them');
