@@ -1315,6 +1315,16 @@ const VCFG = { placeholder:'Search venues, cities, contacts', def:{ sort:'name',
  groups:[ { k:'stage', label:'Stage', get:vStage, order:['Confirmed','Contract or proposal','In the works','Backup','Other','Archived'] }, { k:'cluster', label:'Area', get:v => v.cluster || 'No area' }, { k:'lead', label:'Site lead', get:v => v.siteLead || 'No lead' }, { k:'none', label:'None', get:() => '' } ],
  views:[['cards','Cards'],['table','Table']],
  csv:() => csv('naig-venues', [['Venue','name'],['Stage',vStage],['Status','status'],['Where it stands','pipelineStatus'],['Sports',v => vSports(v).join('; ')],['Site lead','siteLead'],['Hours (weekday)','hoursWeekday'],['Hours (weekend)','hoursWeekend'],['Athletes',v => (venuePeople(v.name) || {}).athletes]], applyF('venues', VList(), VCFG)) };
+/* Their contact and the last conversation were recorded in primaryContact/primaryEmail/primaryPhone
+   and in notes long before the poc / lastContact fields existed. Read the old fields when the new
+   ones are empty, so a record filled in September does not read as blank. */
+const vPoc = v => String(v.poc || '').trim()
+ || [v.primaryContact, v.primaryEmail, v.primaryPhone].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+const vLast = v => { const x = String(v.lastContact || '').trim(); if (x) return x;
+ const lines = String(v.notes || '').split('\n').map(s => s.trim()).filter(Boolean);
+ /* a dated line is one that opens with a day/month, or with the UPDATE stamp the drawer writes */
+ const dated = lines.filter(s => /^(UPDATE\b|\d{1,2}\s+[A-Z][a-z]{2}|[A-Z][a-z]{2}\s+\d{1,2})/.test(s));
+ return (dated[dated.length - 1] || '').slice(0, 160); };
 RENDER.venues = () => {
  const { st, bar, groups } = filtered('venues', VList(), VCFG);
  let h = bar;
@@ -1323,7 +1333,8 @@ RENDER.venues = () => {
  if (st.view === 'table') h += '<div class="card"><div class="tw"><table><thead><tr><th>Venue</th><th>Stage</th><th>Sports</th><th>Hours</th><th>Who holds it</th><th class="n">Athletes</th><th class="n">On site</th></tr></thead><tbody>'
   + groups.map(([g, rs]) => (g ? '<tr class="tot"><td colspan="7">' + esc(g) + ' · ' + rs.length + '</td></tr>' : '') + rs.map(v => { const p = venuePeople(v.name);
    const hrs = [v.hoursWeekday ? 'Thu–Fri ' + v.hoursWeekday : '', v.hoursWeekend ? 'Sat–Sun ' + v.hoursWeekend : ''].filter(Boolean);
-   const who = [v.siteLead ? esc(v.siteLead) : '', v.poc ? '<small>' + esc(String(v.poc).split(/[,\n]/)[0]) + '</small>' : ''].filter(Boolean).join('<br>');
+   const pc = vPoc(v);
+   const who = [v.siteLead ? esc(v.siteLead) : '', pc ? '<small>' + esc(pc.split(/[,·\n]/)[0].trim()) + '</small>' : ''].filter(Boolean).join('<br>');
    return '<tr class="cl" data-venue="' + esc(v._id) + '"><td><b>' + esc(v.name) + '</b>' + (v.location ? '<br><small>' + esc(v.location) + '</small>' : '') + '</td>'
     + '<td><span class="pill ' + vCls(vStage(v)) + '">' + vStage(v) + '</span></td>'
     + '<td class="sm">' + esc(vSports(v).join(', ')) + '</td>'
@@ -1333,17 +1344,21 @@ RENDER.venues = () => {
  else h += groups.map(([g, rs]) => '<div class="card">' + (g ? '<h2>' + esc(g) + ' <span class="pill ' + vCls(g) + '">' + rs.length + '</span></h2>' : '') + '<div class="vgrid" style="margin-top:12px">' + rs.map(v => { const p = venuePeople(v.name);
   return '<div class="vc" data-venue="' + esc(v._id) + '"><h3>' + esc(v.name) + '</h3><div class="kv">' + esc(vSports(v).join(', ') || v.type || '') + '</div><div><span class="pill ' + vCls(vStage(v)) + '">' + esc(v.status || '—') + '</span></div>'
    + (v.hoursWeekday || v.hoursWeekend ? '<div class="kv"><b>Hours</b> ' + esc(noMoney([v.hoursWeekday, v.hoursWeekend].filter(Boolean).join(' · '))) + '</div>' : '') + (v.siteLead ? '<div class="kv"><b>Site lead</b> ' + esc(v.siteLead) + '</div>' : '')
-   + (v.poc ? '<div class="kv"><b>Contact</b> ' + esc(v.poc) + '</div>' : '')
+   + (vPoc(v) ? '<div class="kv"><b>Contact</b> ' + esc(vPoc(v)) + '</div>' : '')
    + (v.rentalFee ? '<div class="kv"><b>Cost</b> ' + esc(unlocked() ? String(v.rentalFee).slice(0, 110) : 'hidden') + '</div>' : '')
-   + (v.lastContact ? '<div class="kv"><b>Last contact</b> ' + esc(v.lastContact) + '</div>' : '')
+   + (vLast(v) ? '<div class="kv"><b>Last contact</b> ' + esc(vLast(v)) + '</div>' : '')
    + (p && p.athletes ? '<div class="ppl"><b>' + nf(p.athletes) + '</b> athletes · <b>' + nf(p.onSite) + '</b> on site</div>' : '') + '</div>'; }).join('') + '</div></div>').join('');
  h += hoursMatrixHTML();
  $('#view').innerHTML = h || '<div class="empty">No venues match.</div>';
  hoursMatrixBind();
 };
 const VFIELDS = [['status','Status','sel',['Confirmed','Reserved','Contract Review','In Works','In Conversation','Identified','Backup','Declined','Not Available','Not Selected','Dropped']],['pipelineStatus','Where it stands'],['siteLead','Site lead','sel',[]],
- ['poc','Their contact (name, role, email, phone)','ta'],['lastContact','Last contact (when, what, who with)','ta'],['sports','Sports'],['hoursWeekday','Hours (Thu–Fri)'],['hoursWeekend','Hours (Sat–Sun)'],['datesAvailable','Our window','ta'],['datesReady','Access and setup','ta'],
- ['capacity','Capacity'],['fieldCount','Fields or courts'],['indoorOutdoor','Indoor or outdoor','sel',['Indoor','Outdoor','Both']],['lights','Lights'],['address','Address'],['cluster','Area'],['primaryContact','Contact'],['primaryEmail','Contact email'],['primaryPhone','Contact phone'],['foodPolicy','Food policy','ta'],['notes','Notes','ta']];
+ ['sports','Sports'],['hoursWeekday','Hours (Thu–Fri)'],['hoursWeekend','Hours (Sat–Sun)'],['datesAvailable','Our window','ta'],['datesReady','Access and setup','ta'],
+ ['capacity','Capacity'],['fieldCount','Fields or courts'],['indoorOutdoor','Indoor or outdoor','sel',['Indoor','Outdoor','Both']],['lights','Lights'],['address','Address'],['cluster','Area'],
+ ['primaryContact','Their contact — name and role'],['primaryEmail','Their email'],['primaryPhone','Their phone'],
+ ['poc','Extra contact detail (shown instead of the three fields above when filled)','ta'],
+ ['lastContact','Last conversation (when, what, who with)','ta'],
+ ['foodPolicy','Food policy','ta'],['notes','Notes','ta']];
 function openVenue(id){ const v = Object.assign({}, S.venues[id] || {}); if (!v.name) return; const ed = canEdit(), p = venuePeople(v.name);
  const f = VFIELDS.map(x => x[0] === 'siteLead' ? [x[0], x[1], 'sel', people()] : x);
  const rel = taskList().filter(t => isOpen(t) && taskVenues(t).includes(v.name)).slice(0, 10);
