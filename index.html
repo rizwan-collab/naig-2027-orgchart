@@ -1322,6 +1322,8 @@ const VCFG = { placeholder:'Search venues, cities, contacts', def:{ sort:'name',
 /* Their contact lives in primaryContact / primaryEmail / primaryPhone — one place, one set of fields.
    poc was a short-lived duplicate; its content has been merged into those three and the box removed
    from the form, but the fallback stays so any record that still carries one is not silently dropped. */
+/* a venue's food policy, looked up by name, for the Food page */
+const vFood = name => { const v = arr(S.venues).find(x => key(x.name || '') === key(name || '')); return v ? String(v.foodPolicy || '').trim() : ''; };
 const vPoc = v => [v.primaryContact, v.primaryEmail, v.primaryPhone].map(x => String(x || '').trim()).filter(Boolean).join(' · ')
  || String(v.poc || '').trim();
 const vLast = v => { const x = String(v.lastContact || '').trim(); if (x) return x;
@@ -2292,6 +2294,9 @@ function fpVenueHTML(fp, $on, ed){
      + '<td><select class="sel" data-fpr="' + id + '|status"' + dis + '>' + FP_ST.map(s => '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td></tr>'; }).join('')
    + ($on ? '<tr class="fsum"><td colspan="3">Venue total</td><td class="n">' + nf(v.servings) + '</td><td colspan="5">' + (v.fees ? 'includes fees ' + money(v.fees) : '') + '</td><td class="n">' + money(v.cost) + '</td><td></td></tr>' : '<tr class="fsum"><td colspan="3">Servings</td><td class="n">' + nf(v.servings) + '</td><td colspan="4"></td></tr>') + '</tbody></table></div>';
   return '<details class="card fpV"' + (vi === 0 ? ' open' : '') + '><summary><b>' + esc(v.name) + '</b> <span class="sm">· ' + nf(v.p.onSite) + ' on site · ' + v.days.map(d => d.label).join(', ') + ' · ' + nf(v.servings) + ' servings' + (V.vendor ? ' · ' + esc(fpVname(V.vendor)) : '') + ($on ? ' · ' + money(v.cost) : '') + '</span></summary>'
+   /* what the site actually permits — tents, trucks, concession fees, health permits. It lives on the
+      venue record, and F&B cannot plan a site without it, so show it here rather than only on Venues. */
+   + ((vFood(v.name)) ? '<div class="al warn" style="margin:10px 0"><b>What this site allows</b><div class="sm" style="white-space:pre-wrap">' + esc(vFood(v.name)) + '</div></div>' : '')
    + splitHTML(v.p) + head + '<details class="al info" style="margin:10px 0"><summary><b>Menu at this venue</b> <span class="sm">fills every meal below unless a row has its own menu</span></summary><div class="fpMenu">' + menuBox + '</div></details>' + rows + '</details>'; }).join(''); }
 
 function fpVendorsHTML(fp, $on, ed){
