@@ -551,7 +551,11 @@ function engine(){
   const sp = String(r.sport || 'Other').replace(/^Track - .*/, 'Track'); const x = bySport[sp] = bySport[sp] || { people:0, slots:0, venues:{} }; x.people += sl * cap; x.slots += sl; if (r.venue && sl > 0) x.venues[r.venue] = 1;
   const v = r.venue || 'TBD', st = String(r.sport || 'Other').split(' - ')[0].replace(/\s*\(.*$/, '').trim(); const o = bySV[v] = bySV[v] || {}; const y = o[st] = o[st] || { people:0 }; y.people += sl * cap; });
  const ov = rules.overlapPct, ath = a => Math.round(a * (1 - ov / 100));
- const athletes = ath(reg), volunteers = Math.ceil(athletes / rules.athletesPerVolunteer), staff = Math.ceil(athletes / rules.athletesPerStaff);
+ // 21 Dec 2026: registration projections replaced the slot sheet as the source of truth for the athlete count.
+ // Set naig2027/headcount/athletesOverride to pin the total; everything else scales off it. Clear it to fall back to the slot maths.
+ const athSlots = ath(reg), ovrA = num(H.athletesOverride) || 0;
+ const athletes = ovrA > 0 ? ovrA : athSlots, aScale = (ovrA > 0 && athSlots > 0) ? ovrA / athSlots : 1;
+ const volunteers = Math.ceil(athletes / rules.athletesPerVolunteer), staff = Math.ceil(athletes / rules.athletesPerStaff);
  // apportion athletes to (venue, sport) pieces
  const P = []; let tot = 0;
  const gp = Object.keys(bySport).some(n => /^Cricket/.test(n) && Object.keys(bySport[n].venues).some(v => /Grand Prairie/.test(v)));
@@ -560,7 +564,7 @@ function engine(){
   else if (vs.length <= 1) parts = [[vs[0] || 'TBD', 1]];
   else { const st = n.split(' - ')[0].replace(/\s*\(.*$/, '').trim(), w = vs.map(v => (bySV[v] && bySV[v][st]) ? bySV[v][st].people : 0), W = w.reduce((a,b) => a + b, 0); parts = vs.map((v,i) => [v, W ? w[i] / W : 1 / vs.length]); }
   parts.forEach(pt => P.push({ v:pt[0], s:n, x:p * pt[1] * (1 - ov / 100) })); });
- const target = ath(tot); let fl = 0; P.forEach(p => { p.i = Math.floor(p.x + 1e-9); p.r = p.x - p.i; fl += p.i; });
+ const target = Math.round(ath(tot) * aScale); let fl = 0; P.forEach(p => { p.i = Math.floor(p.x + 1e-9); p.r = p.x - p.i; fl += p.i; });
  P.slice().sort((a,b) => b.r - a.r).slice(0, Math.max(0, target - fl)).forEach(p => p.i++);
  const athSport = {}, athVenue = {}; P.forEach(p => { athSport[p.s] = (athSport[p.s] || 0) + p.i; athVenue[p.v] = (athVenue[p.v] || 0) + p.i; });
  // support (coaches / chaperones) from the team model
@@ -597,10 +601,10 @@ function engine(){
 function venuePeople(name){ const E = engine(); if (E.venue[name]) return E.venue[name]; const k = key(name); let hit = null; Object.keys(E.venue).forEach(n => { const nk = key(n); if (!hit && nk && k && (k.indexOf(nk) >= 0 || nk.indexOf(k) >= 0)) hit = E.venue[n]; }); return hit; }
 window.NAIG = window.NAIG || {}; window.NAIG.venuePeople = venuePeople; window.NAIG.formula = () => engine().total; window.NAIG.hotels = () => engine().hotels;
 function splitHTML(p, withAth = true){ if (!p) return '<div class="sm">N/A</div>';
- const L = (withAth ? [['Athletes', p.athletes]] : []).concat([['Coaches', p.coaches], ['Chaperones', p.chaperones], ['Volunteers', p.volunteers], ['Staff', p.staff], ['On site', p.onSite != null ? p.onSite : p.athletes + p.coaches + p.chaperones + p.volunteers + p.staff]]);
+ const L = (withAth ? [['Athletes', p.athletes]] : []).concat([['Coaches', p.coaches], ['Chaperones', p.chaperones], ['Volunteers', p.volunteers], ['Refs', p.staff], ['On site', p.onSite != null ? p.onSite : p.athletes + p.coaches + p.chaperones + p.volunteers + p.staff]]);
  return '<div class="split">' + L.map((x, i) => '<div' + (i === L.length - 1 ? ' class="t"' : '') + '><b>' + (x[1] == null ? 'N/A' : nf(x[1])) + '</b><span>' + x[0] + '</span></div>').join('') + '</div>'; }
 function paintHC(){ const E = engine(), t = E.total; if (!E.ready) { $('#hcBox').innerHTML = '<span>Headcount loading…</span>'; return; }
- $('#hcBox').innerHTML = '<b>' + nf(t.athletes) + '</b> athletes<br><span>' + nf(t.coaches) + ' coaches · ' + nf(t.chaperones) + ' chaperones · ' + nf(t.volunteers) + ' volunteers · ' + nf(t.staff) + ' staff</span><br><b>' + nf(t.onSite) + '</b> on site'; }
+ $('#hcBox').innerHTML = '<b>' + nf(t.athletes) + '</b> athletes<br><span>' + nf(t.coaches) + ' coaches · ' + nf(t.chaperones) + ' chaperones · ' + nf(t.volunteers) + ' volunteers · ' + nf(t.staff) + ' refs</span><br><b>' + nf(t.onSite) + '</b> on site'; }
 
 /* food grid maths (same as the classic Food tab) */
 function foodCalc(){
