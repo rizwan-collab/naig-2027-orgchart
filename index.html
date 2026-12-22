@@ -1541,7 +1541,7 @@ const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Wher
 const hotelWalk = () => { const w = (S.hotelsWalk && S.hotelsWalk.title) ? S.hotelsWalk : ((S._pub && S._pub.hotelsWalk) || {});
  if (!w || !w.title) return '';
  return '<details class="card" open style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:600;font-size:15px">' + esc(w.title) + (w.asOf ? ' <small style="font-weight:400;opacity:.65">as of ' + esc(w.asOf) + '</small>' : '') + '</summary>'
- + HWALK.filter(pr => w[pr[0]]).map(pr => '<div style="margin-top:14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.6">' + esc(pr[1]) + '</div><div style="white-space:pre-wrap;margin-top:4px;line-height:1.5">' + esc(String(w[pr[0]])) + '</div></div>').join('')
+ + HWALK.filter(pr => w[pr[0]]).concat(Object.keys(w).filter(kk => !['title','asOf','updated'].includes(kk) && !HWALK.some(pr => pr[0] === kk)).map(kk => [kk, kk.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())])).map(pr => '<div style="margin-top:14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.6">' + esc(pr[1]) + '</div><div style="white-space:pre-wrap;margin-top:4px;line-height:1.5">' + esc(String(w[pr[0]])) + '</div></div>').join('')
  + '</details>'; };
 RENDER.hotels = () => { const h = engine().hotels, { bar, groups } = filtered('hotels', HList(), HCFG);
  const k = (l, v, s, c) => '<div class="kpi ' + (c || '') + '"><span>' + l + '</span><b>' + v + '</b><small>' + s + '</small></div>';
