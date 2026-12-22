@@ -386,7 +386,7 @@ function ovReapply(){ Object.keys(S._pub).forEach(k => { S[k] = ovView(k); }); O
 window._dbRef = p => ref(db, p); window._dbSet = (r, v) => set(r, v);
 
 /* ══════════ state ══════════ */
-const PATHS = { tasks:'tasks', venues:'venues', hotels:'hotels', prospects:'prospects', access:'access', accessRequests:'accessRequests', log:'activityLog',
+const PATHS = { tasks:'tasks', venues:'venues', hotels:'hotels', hotelsWalk:'hotelsSummary/walkthrough', prospects:'prospects', access:'access', accessRequests:'accessRequests', log:'activityLog',
  emailLog:'progressWatch/emailLog', pw:'progressWatch', lines:'costMatrix/lines', days:'costMatrix/days', rates:'budget/costLines', budget:'budget',
  plan:'plan', sportsPlan:'sportsPlan', slotRegions:'slotRegions', headcount:'headcount', teamModel:'teamModel/sports', supportRules:'headcountModel/supportRules',
  scope:'scope', loops:'loops', flights:'flights', jk:'jamatkhanas', transportation:'transportation', transportModel:'transportModel', drivers:'drivers',
@@ -1537,9 +1537,16 @@ const HCFG = { placeholder:'Search hotels', def:{ sort:'name', group:'cluster', 
  sorts:[ { k:'name', label:'Name', get:h => h.name }, { k:'block', label:'Block size', get:h => -num(parseInt(h.blockSize, 10)) }, { k:'cutoff', label:'Cut-off', get:h => String(h.cutoffDate || '9999') } ],
  groups:[ { k:'cluster', label:'Cluster', get:h => h.cluster || 'No cluster' }, { k:'stage', label:'Stage', get:hStage, order:['Signed','In contract','Prospect','Archived'] }, { k:'none', label:'None', get:() => '' } ],
  csv:() => csv('naig-hotels', [['Hotel','name'],['Cluster','cluster'],['Status','status'],['Contract','contractStatus'],['Block','blockSize'],['Rooms used','roomsUsed'],['Cut-off','cutoffDate'],['Contact','pocName']], applyF('hotels', HList(), HCFG)) };
+const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Where we stand'],['need','What we need'],['theShortlist','The shortlist'],['corridorProblem','The corridor problem'],['commissionPosition','Our position on commission'],['dsBidSheet','Dallas Sports Commission bid sheet'],['deadEnds','Dead ends'],['openOnOurSide','Open on our side'],['threeChannels','How we are sourcing']];
+const hotelWalk = () => { const w = (S.hotelsWalk && S.hotelsWalk.title) ? S.hotelsWalk : ((S._pub && S._pub.hotelsWalk) || {});
+ if (!w || !w.title) return '';
+ return '<details class="card" open style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:600;font-size:15px">' + esc(w.title) + (w.asOf ? ' <small style="font-weight:400;opacity:.65">as of ' + esc(w.asOf) + '</small>' : '') + '</summary>'
+ + HWALK.filter(pr => w[pr[0]]).map(pr => '<div style="margin-top:14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.6">' + esc(pr[1]) + '</div><div style="white-space:pre-wrap;margin-top:4px;line-height:1.5">' + esc(String(w[pr[0]])) + '</div></div>').join('')
+ + '</details>'; };
 RENDER.hotels = () => { const h = engine().hotels, { bar, groups } = filtered('hotels', HList(), HCFG);
  const k = (l, v, s, c) => '<div class="kpi ' + (c || '') + '"><span>' + l + '</span><b>' + v + '</b><small>' + s + '</small></div>';
  $('#view').innerHTML = (h ? '<div class="kpis">' + k('Guests', nf(h.guests), nf(h.travellingAthletes) + ' athletes + ' + nf(h.travellingVolunteers + h.travellingStaff + h.travellingSupport) + ' team') + k('Rooms needed', nf(h.rooms), h.peoplePerRoom + ' per room') + k('Rooms in proposed blocks', nf(h.blocked), 'active hotels, not yet signed', h.blocked >= h.rooms ? 'good' : 'warn') + k('Gap', nf(Math.max(0, h.rooms - h.blocked)), 'rooms still to source', h.rooms > h.blocked ? 'bad' : 'good') + k('Local athletes', nf(h.localAthletes), 'no room needed') + '</div>' : '') + (h ? '<div class="chRow">' + hotelChart(h) + '</div>' : '') + bar
+  + hotelWalk()
   + '<div class="card">' + (canEdit() ? '<div style="margin-bottom:8px"><button class="btn sm" data-open="hotelnew|x" type="button">Add a hotel</button></div>' : '') + '<div class="tw"><table><thead><tr><th>Hotel</th><th>Stage</th><th>Status</th><th class="n">Block</th><th class="n">Used</th><th>Cut-off</th><th>Contact</th></tr></thead><tbody>'
   + groups.map(([g, rs]) => (g ? '<tr class="tot"><td colspan="7">' + esc(g) + ' · ' + rs.length + ' · ' + nf(rs.reduce((a,x) => a + (parseInt(x.blockSize, 10) || 0), 0)) + ' rooms</td></tr>' : '') + rs.map(x => '<tr class="cl" data-open="hotel|' + esc(x._id) + '"><td><b>' + esc(x.name) + '</b><br><small>' + esc(x.address || '') + '</small></td><td><span class="pill ' + (hStage(x) === 'Signed' ? 'good' : hStage(x) === 'In contract' ? 'info' : '') + '">' + hStage(x) + '</span></td><td class="sm">' + esc(noMoney(x.status || '')) + '</td><td class="n">' + esc(x.blockSize || '') + '</td><td class="n">' + esc(x.roomsUsed || '') + '</td><td>' + fmtD(x.cutoffDate) + '</td><td class="sm">' + esc(x.pocName || '') + '</td></tr>').join('')).join('') + '</tbody></table></div></div>'; };
 OPEN.hotelnew = () => { if (!canEdit()) return;
