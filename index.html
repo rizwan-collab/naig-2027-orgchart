@@ -1593,15 +1593,29 @@ const hrCard = r => { const f = hrFit(r.a), vn = HRVEN[f[0]][0];
   + '</div>'; };
 const hotelRates = () =>
  '<p style="margin:12px 0 0;font-size:13px;line-height:1.55;opacity:.85"><b>We need 1,262 rooms on each peak night and hold none today.</b> The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms. The red edge and the <b>Us</b> tag mark the hotels waiting on us. A hotel name opens the property in Maps, where its own website and photos sit. <b>Drive</b> opens directions to the venue it serves, so the distance comes from Maps rather than from us.</p>'
- + HRATES.map(g => '<div style="margin-top:24px"><div style="font-weight:600;font-size:14px">' + g.n + '. ' + esc(g.t) + ' <span class="pill ' + g.c + '">' + g.r.length + '</span></div>'
-   + '<div style="font-size:12px;opacity:.6;margin-top:2px;margin-bottom:10px">' + esc(g.s) + '</div>'
+ + '<div style="margin:14px 0 2px;display:flex;gap:8px"><button type="button" class="btn sm" onclick="hrAll(true)">Expand all</button><button type="button" class="btn sm" onclick="hrAll(false)">Collapse all</button></div>'
+ + HRATES.map(g => '<details class="hrph"' + (g.n <= 5 ? ' open' : '') + ' style="margin-top:14px;border:1px solid rgba(128,128,128,.2);border-radius:8px;padding:10px 12px">'
+   + '<summary style="cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;align-items:center;gap:8px">'
+     + '<span style="opacity:.45;font-size:11px;width:9px;display:inline-block" class="hrcar">&#9654;</span>'
+     + '<span>' + g.n + '. ' + esc(g.t) + '</span>'
+     + '<span class="pill ' + g.c + '">' + g.r.length + '</span></summary>'
+   + '<div style="font-size:12px;opacity:.6;margin:6px 0 10px 17px">' + esc(g.s) + '</div>'
    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:10px;align-items:start">'
    + g.r.map(hrCard).join('')
-   + '</div></div>').join('')
+   + '</div></details>').join('')
  + '<div style="margin-top:28px"><div style="font-weight:600;font-size:14px;margin-bottom:8px">What is dated</div><div class="tw"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:9%"><col style="width:22%"><col style="width:69%"></colgroup><tbody>'
  + HRACT.map(a => '<tr><td style="white-space:nowrap;vertical-align:top"><b>' + esc(a[0]) + '</b></td><td class="sm" style="vertical-align:top;white-space:nowrap">' + esc(a[1]) + '</td><td class="sm" style="vertical-align:top">' + esc(a[2]) + '</td></tr>').join('')
  + '</tbody></table></div></div>'
- + '<p style="margin-top:16px;font-size:12.5px;line-height:1.5;opacity:.7">Rates are nightly before tax unless an all-in figure is shown. Taxes run 13 to 15.5 per cent by city, plus tourism district fees in Addison and Plano. Every agreement is issued to Jubilee Monuments Corporation and signed by Alnaseer Budwani. Venue addresses come from the Venues tab.</p>';const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Where we stand'],['need','What we need'],['theShortlist','The shortlist'],['corridorProblem','The corridor problem'],['commissionPosition','Our position on commission'],['dsBidSheet','Dallas Sports Commission bid sheet'],['deadEnds','Dead ends'],['openOnOurSide','Open on our side'],['threeChannels','How we are sourcing']];
+ + '<p style="margin-top:16px;font-size:12.5px;line-height:1.5;opacity:.7">Rates are nightly before tax unless an all-in figure is shown. Taxes run 13 to 15.5 per cent by city, plus tourism district fees in Addison and Plano. Every agreement is issued to Jubilee Monuments Corporation and signed by Alnaseer Budwani. Venue addresses come from the Venues tab.</p>';
+window.hrAll = function (open) { document.querySelectorAll('details.hrph').forEach(function (d) { d.open = open; }); };
+(function () { if (document.getElementById('hrphcss')) return;
+  var st = document.createElement('style'); st.id = 'hrphcss';
+  st.textContent = 'details.hrph > summary::-webkit-details-marker{display:none}'
+    + 'details.hrph > summary .hrcar{transition:transform .12s}'
+    + 'details.hrph[open] > summary .hrcar{transform:rotate(90deg)}'
+    + 'details.hrph > summary:hover{opacity:.82}';
+  document.head.appendChild(st); })();
+const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Where we stand'],['need','What we need'],['theShortlist','The shortlist'],['corridorProblem','The corridor problem'],['commissionPosition','Our position on commission'],['dsBidSheet','Dallas Sports Commission bid sheet'],['deadEnds','Dead ends'],['openOnOurSide','Open on our side'],['threeChannels','How we are sourcing']];
 const hotelWalk = () => { const w = (S.hotelsWalk && S.hotelsWalk.title) ? S.hotelsWalk : ((S._pub && S._pub.hotelsWalk) || {});
  if (!w || !w.title) return '';
  const unmask = t => String(t).replace(/\[amount\]/g, 'see the rate table above');
