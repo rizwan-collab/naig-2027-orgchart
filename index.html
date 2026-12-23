@@ -1542,16 +1542,39 @@ const HRACT = [["23 Dec", "Hilton Garden Inn Frisco", "Courtesy Agreement with T
 const HRKPI = [["1,262", "Rooms needed per peak night"], ["2,523", "Guests at two per room"], ["0", "Rooms held today"], ["50", "Properties on the board"], ["$125–165", "Target nightly rate band"]];
 const hrMoney = v => v == null ? '' : (typeof v === 'number' && v % 1 ? '$' + v.toFixed(2) : '$' + v);
 const hrBall = b => '<span class="pill ' + (b === 'Us' ? 'bad' : '') + '">' + esc(b) + '</span>';
-const hrMap = (n, a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + a + ' TX');
+const HRVEN = {
+ northlake: ['StarCenter Northlake', '13850 Chadwick Pkwy, Northlake, TX 76262'],
+ fbranch:   ['StarCenter Farmers Branch', '2400 Pike St, Farmers Branch, TX 75234'],
+ pickler:   ['Pickler Universe, Carrollton', '2800 N Interstate 35E, Carrollton, TX 75007'],
+ railroad:  ['Railroad Park, Lewisville', '1301 Bennett Ln, Lewisville, TX 75057'],
+ skinner:   ['Skinner Sports Complex, Mansfield', '920 N Holland Rd, Mansfield, TX 76063'],
+ loos:      ['Alfred J Loos, Addison', '3815 Spring Valley Road, Addison, TX 75240'],
+ velocity:  ['Velocity Badminton, McKinney', '4220 S Ridge Rd, McKinney, TX 75070']
+};
+const hrFit = a => { const s = String(a).toLowerCase();
+ if (/denton/.test(s)) return ['northlake', 'Closest hotels we have to Northlake'];
+ if (/grapevine|flower mound|dfw|euless|irving|las colinas/.test(s)) return ['northlake', 'Airport side, serves Northlake and Thursday arrivals'];
+ if (/lewisville/.test(s)) return ['railroad', 'On top of Railroad Park'];
+ if (/carrollton/.test(s)) return ['pickler', 'Next to Pickler Universe and the command centre'];
+ if (/farmers branch/.test(s)) return ['fbranch', 'In the Farmers Branch corridor'];
+ if (/addison|galleria|north dallas|richardson/.test(s)) return ['loos', 'Serves Loos and Farmers Branch'];
+ if (/frisco|plano|allen|mckinney/.test(s)) return ['velocity', 'North side, serves McKinney'];
+ if (/arlington|fort worth|mansfield/.test(s)) return ['skinner', 'South side, only Skinner is near'];
+ return ['fbranch', 'Central'];
+};
+const hrPlace = (n, a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + a + ' TX');
+const hrDir = (n, a, vk) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + a + ' TX') + '&destination=' + encodeURIComponent(HRVEN[vk][1]);
 const hotelRates = () =>
- '<p style="margin:12px 0 0;font-size:13px;line-height:1.55;opacity:.85"><b>We need 1,262 rooms on each peak night and hold none today.</b> The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms. <b>Ball is with</b> shows who owes the next move. Hotel names open in Maps.</p>'
+ '<p style="margin:12px 0 0;font-size:13px;line-height:1.55;opacity:.85"><b>We need 1,262 rooms on each peak night and hold none today.</b> The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms. <b>Ball is with</b> shows who owes the next move. The hotel name opens the property in Maps, where its own website and photos sit. <b>Drive</b> opens directions to the venue that hotel suits, so the real distance comes from Maps rather than from us.</p>'
  + HRATES.map(g => '<div style="margin-top:22px"><div style="font-weight:600;font-size:14px">' + g.n + '. ' + esc(g.t) + ' <span class="pill ' + g.c + '">' + g.r.length + '</span></div>'
    + '<div style="font-size:12px;opacity:.6;margin-top:2px;margin-bottom:8px">' + esc(g.s) + '</div>'
-   + '<div class="tw"><table><thead><tr><th style="width:26%">Hotel</th><th class="n" style="white-space:nowrap">Rate</th><th class="n" style="white-space:nowrap">Rooms</th><th>Breakfast</th><th>Attrition</th><th style="white-space:nowrap">Cut-off</th><th>Owner</th><th style="white-space:nowrap">Ball is with</th></tr></thead><tbody>'
-   + g.r.map(r =>
-       '<tr style="border-top:1px solid rgba(128,128,128,.22)">'
-     + '<td style="vertical-align:top"><a href="' + hrMap(r.h, r.a) + '" target="_blank" rel="noopener" style="font-weight:600;text-decoration:none">' + esc(r.h) + '</a>'
+   + '<div class="tw"><table><thead><tr><th style="width:23%">Hotel</th><th style="width:17%">Suits</th><th class="n" style="white-space:nowrap">Rate</th><th class="n" style="white-space:nowrap">Rooms</th><th>Breakfast</th><th>Attrition</th><th style="white-space:nowrap">Cut-off</th><th>Owner</th><th style="white-space:nowrap">Ball</th></tr></thead><tbody>'
+   + g.r.map(r => { const f = hrFit(r.a), vn = HRVEN[f[0]][0];
+     return '<tr style="border-top:1px solid rgba(128,128,128,.22)">'
+     + '<td style="vertical-align:top"><a href="' + hrPlace(r.h, r.a) + '" target="_blank" rel="noopener" style="font-weight:600;text-decoration:none">' + esc(r.h) + '</a>'
        + '<br><small style="opacity:.6">' + esc(r.a) + ' &middot; ' + esc(r.ch) + '</small></td>'
+     + '<td style="vertical-align:top;font-size:12.5px"><b>' + esc(vn) + '</b><br><small style="opacity:.6">' + esc(f[1]) + '</small>'
+       + '<br><a href="' + hrDir(r.h, r.a, f[0]) + '" target="_blank" rel="noopener" style="font-size:11.5px;text-decoration:none">Drive &rarr;</a></td>'
      + '<td class="n" style="vertical-align:top;white-space:nowrap"><b>' + (r.rate ? hrMoney(r.rate) : '&mdash;') + '</b>' + (r.ai ? '<br><small style="opacity:.7">' + hrMoney(r.ai) + ' all in</small>' : '') + '</td>'
      + '<td class="n" style="vertical-align:top;white-space:nowrap">' + (r.pk ? r.pk + (r.rn ? '<br><small style="opacity:.7">' + r.rn + ' nights</small>' : '') : '&mdash;') + '</td>'
      + '<td class="sm" style="vertical-align:top">' + esc(r.bf || '') + '</td>'
@@ -1559,12 +1582,12 @@ const hotelRates = () =>
      + '<td class="sm" style="vertical-align:top;white-space:nowrap">' + esc(r.cu || '') + '</td>'
      + '<td class="sm" style="vertical-align:top">' + esc(r.o) + '</td>'
      + '<td style="vertical-align:top">' + hrBall(r.b) + '</td></tr>'
-     + '<tr><td colspan="8" style="padding-top:0;font-size:12.5px;line-height:1.5;opacity:.72">' + esc(r.st) + '</td></tr>').join('')
+     + '<tr><td colspan="9" style="padding-top:0;font-size:12.5px;line-height:1.5;opacity:.72">' + esc(r.st) + '</td></tr>'; }).join('')
    + '</tbody></table></div></div>').join('')
  + '<div style="margin-top:24px"><div style="font-weight:600;font-size:14px;margin-bottom:8px">What is dated</div><div class="tw"><table><tbody>'
  + HRACT.map(a => '<tr><td style="white-space:nowrap;vertical-align:top"><b>' + esc(a[0]) + '</b></td><td class="sm" style="vertical-align:top;white-space:nowrap">' + esc(a[1]) + '</td><td class="sm" style="vertical-align:top">' + esc(a[2]) + '</td></tr>').join('')
  + '</tbody></table></div></div>'
- + '<p style="margin-top:16px;font-size:12.5px;line-height:1.5;opacity:.7">Rates are nightly before tax unless an all-in figure is shown. Taxes run 13 to 15.5 per cent by city, plus tourism district fees in Addison and Plano. Every agreement is issued to Jubilee Monuments Corporation and signed by Alnaseer Budwani.</p>';const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Where we stand'],['need','What we need'],['theShortlist','The shortlist'],['corridorProblem','The corridor problem'],['commissionPosition','Our position on commission'],['dsBidSheet','Dallas Sports Commission bid sheet'],['deadEnds','Dead ends'],['openOnOurSide','Open on our side'],['threeChannels','How we are sourcing']];
+ + '<p style="margin-top:16px;font-size:12.5px;line-height:1.5;opacity:.7">Rates are nightly before tax unless an all-in figure is shown. Taxes run 13 to 15.5 per cent by city, plus tourism district fees in Addison and Plano. Every agreement is issued to Jubilee Monuments Corporation and signed by Alnaseer Budwani. Venue addresses come from the Venues tab.</p>';const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Where we stand'],['need','What we need'],['theShortlist','The shortlist'],['corridorProblem','The corridor problem'],['commissionPosition','Our position on commission'],['dsBidSheet','Dallas Sports Commission bid sheet'],['deadEnds','Dead ends'],['openOnOurSide','Open on our side'],['threeChannels','How we are sourcing']];
 const hotelWalk = () => { const w = (S.hotelsWalk && S.hotelsWalk.title) ? S.hotelsWalk : ((S._pub && S._pub.hotelsWalk) || {});
  if (!w || !w.title) return '';
  const unmask = t => String(t).replace(/\[amount\]/g, 'see the rate table above');
