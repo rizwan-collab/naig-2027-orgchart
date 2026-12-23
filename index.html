@@ -1542,7 +1542,7 @@ const HRACT = [["23 Dec", "Hilton Garden Inn Frisco", "Courtesy Agreement to Tas
 const HRKPI = [["1,262", "Rooms needed per peak night"], ["2,523", "Guests at two per room"], ["0", "Rooms held today"], ["42", "Properties on the board"], ["$125–165", "Target nightly rate band"]];
 const hrMoney = v => v == null ? '' : (typeof v === 'number' && v % 1 ? '$' + v.toFixed(2) : '$' + v);
 const hotelRates = () => '<div class="kpis" style="margin-top:12px">' + HRKPI.map(p => '<div class="kpi"><span>' + esc(p[1]) + '</span><b>' + p[0] + '</b></div>').join('') + '</div>'
- + '<p class="hint" style="margin:10px 0 0"><b>The arithmetic:</b> we need 1,262 rooms on each peak night and hold none today. The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms.</p>'
+ + '<p style="margin:10px 0 0;font-size:13px;line-height:1.5;opacity:.8"><b>The arithmetic:</b> we need 1,262 rooms on each peak night and hold none today. The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms.</p>'
  + HRATES.map(g => '<div style="margin-top:18px"><div style="font-weight:600;font-size:14px">' + g.n + '. ' + esc(g.t) + ' <span class="pill ' + g.c + '">' + g.r.length + '</span></div>'
    + '<div style="font-size:12px;opacity:.65;margin-top:2px">' + esc(g.s) + '</div>'
    + '<div class="tw" style="margin-top:8px"><table><thead><tr><th>Hotel</th><th class="n">Rate</th><th class="n">Rooms</th><th>Breakfast</th><th>Attrition</th><th>Cut-off</th><th>Owner</th></tr></thead><tbody>'
@@ -1554,7 +1554,7 @@ const hotelRates = () => '<div class="kpis" style="margin-top:12px">' + HRKPI.ma
  + '<div style="margin-top:20px"><div style="font-weight:600;font-size:14px">What is dated</div><div class="tw" style="margin-top:8px"><table><tbody>'
  + HRACT.map(a => '<tr><td style="white-space:nowrap"><b>' + esc(a[0]) + '</b></td><td class="sm">' + esc(a[1]) + '</td><td class="sm">' + esc(a[2]) + '</td></tr>').join('')
  + '</tbody></table></div></div>'
- + '<p class="hint" style="margin-top:14px">Rates are nightly before tax unless an all-in figure is shown. Taxes run 13 to 15.5 per cent by city, plus tourism district fees in Addison and Plano. Every agreement is issued to Jubilee Monuments Corporation and signed by Alnaseer Budwani.</p>'
+ + '<p style="margin-top:14px;font-size:13px;line-height:1.5;opacity:.8">Rates are nightly before tax unless an all-in figure is shown. Taxes run 13 to 15.5 per cent by city, plus tourism district fees in Addison and Plano. Every agreement is issued to Jubilee Monuments Corporation and signed by Alnaseer Budwani.</p>'
 ;
 const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Where we stand'],['need','What we need'],['theShortlist','The shortlist'],['corridorProblem','The corridor problem'],['commissionPosition','Our position on commission'],['dsBidSheet','Dallas Sports Commission bid sheet'],['deadEnds','Dead ends'],['openOnOurSide','Open on our side'],['threeChannels','How we are sourcing']];
 const hotelWalk = () => { const w = (S.hotelsWalk && S.hotelsWalk.title) ? S.hotelsWalk : ((S._pub && S._pub.hotelsWalk) || {});
