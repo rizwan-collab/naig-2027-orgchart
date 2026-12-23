@@ -1552,42 +1552,53 @@ const HRVEN = {
  velocity:  ['Velocity Badminton, McKinney', '4220 S Ridge Rd, McKinney, TX 75070']
 };
 const hrFit = a => { const s = String(a).toLowerCase();
- if (/denton/.test(s)) return ['northlake', 'Closest hotels we have to Northlake'];
- if (/grapevine|flower mound|dfw|euless|irving|las colinas/.test(s)) return ['northlake', 'Airport side, serves Northlake and Thursday arrivals'];
- if (/lewisville/.test(s)) return ['railroad', 'On top of Railroad Park'];
- if (/carrollton/.test(s)) return ['pickler', 'Next to Pickler Universe and the command centre'];
- if (/farmers branch/.test(s)) return ['fbranch', 'In the Farmers Branch corridor'];
- if (/addison|galleria|north dallas|richardson/.test(s)) return ['loos', 'Serves Loos and Farmers Branch'];
- if (/frisco|plano|allen|mckinney/.test(s)) return ['velocity', 'North side, serves McKinney'];
- if (/arlington|mansfield/.test(s)) return ['skinner', 'South side, only Skinner is near'];
+ if (/denton/.test(s)) return ['northlake', 'closest cluster we have to it'];
+ if (/grapevine|flower mound|dfw|euless|irving|las colinas/.test(s)) return ['northlake', 'airport side, also covers Thursday arrivals'];
+ if (/lewisville/.test(s)) return ['railroad', 'right on top of it'];
+ if (/carrollton/.test(s)) return ['pickler', 'next to the command centre'];
+ if (/farmers branch/.test(s)) return ['fbranch', 'in the corridor'];
+ if (/addison|galleria|north dallas|richardson/.test(s)) return ['loos', 'also covers Farmers Branch'];
+ if (/frisco|plano|allen|mckinney/.test(s)) return ['velocity', 'north side'];
+ if (/arlington|mansfield/.test(s)) return ['skinner', 'south side, only Skinner is near'];
  if (/fort worth/.test(s)) return ['skinner', 'Fort Worth, a long run to every venue'];
- if (/downtown/.test(s)) return ['fbranch', 'Downtown, a long run to every venue'];
- if (/north central/.test(s)) return ['fbranch', 'North Central, nearest is Farmers Branch'];
- return ['fbranch', 'Nearest venue, distance not checked'];
+ if (/downtown/.test(s)) return ['fbranch', 'downtown, a long run to every venue'];
+ if (/north central/.test(s)) return ['fbranch', 'nearest of the venues'];
+ return ['fbranch', 'nearest of the venues, distance not checked'];
 };
 const hrPlace = (n, a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + a + ' TX');
 const hrDir = (n, a, vk) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + a + ' TX') + '&destination=' + encodeURIComponent(HRVEN[vk][1]);
+const hrVal = v => { const t = String(v == null ? '' : v).trim(); return (!t || /^(not stated|n\/a|tbc|tbd|—|-)$/i.test(t)) ? null : t; };
+const HRBAR = { Us: '#c0392b', Them: '#7a8699', Closed: '#9aa3ad' };
+const hrCard = r => { const f = hrFit(r.a), vn = HRVEN[f[0]][0];
+  const facts = [];
+  if (r.pk) facts.push('<b>' + r.pk + '</b> rooms' + (r.rn ? ' &middot; ' + r.rn + ' nights' : ''));
+  if (hrVal(r.bf)) { const v = hrVal(r.bf);
+    facts.push(/^(no|none)$/i.test(v) ? 'No breakfast' : (/^included/i.test(v) ? 'Breakfast ' + esc(v.replace(/^Included/i, 'included')) : 'Breakfast ' + esc(v))); }
+  if (hrVal(r.at)) { const v = hrVal(r.at);
+    facts.push(/attrition/i.test(v) ? esc(v.replace(/^No attrition\.?\s*/i, 'No attrition. ').trim()) : 'Attrition ' + esc(v)); }
+  if (hrVal(r.cu)) facts.push('Cut-off ' + esc(hrVal(r.cu)));
+  return '<div style="border:1px solid rgba(128,128,128,.22);border-left:3px solid ' + HRBAR[r.b] + ';border-radius:7px;padding:11px 13px;background:rgba(128,128,128,.03)">'
+  + '<div style="display:flex;gap:12px;align-items:flex-start">'
+    + '<div style="flex:1;min-width:0">'
+      + '<a href="' + hrPlace(r.h, r.a) + '" target="_blank" rel="noopener" style="font-weight:600;font-size:14px;text-decoration:none;line-height:1.3">' + esc(r.h) + '</a>'
+      + '<div style="font-size:11.5px;opacity:.6;margin-top:4px">' + esc(r.a) + ' &middot; ' + esc(r.ch) + ' &middot; ' + esc(r.o) + '</div>'
+      + '<div style="margin-top:6px">' + hrBall(r.b) + '</div></div>'
+    + '<div style="text-align:right;white-space:nowrap;flex:0 0 auto">'
+      + (r.rate ? '<div style="font-weight:700;font-size:15px">' + hrMoney(r.rate) + '</div>' : '<div style="opacity:.4;font-size:15px">&mdash;</div>')
+      + (r.ai ? '<div style="font-size:11px;opacity:.65;margin-top:1px">' + hrMoney(r.ai) + ' all in</div>' : '') + '</div></div>'
+  + (facts.length ? '<div style="font-size:12px;line-height:1.5;margin-top:8px">' + facts.join(' <span style="opacity:.35">&middot;</span> ') + '</div>' : '')
+  + '<div style="font-size:11.5px;opacity:.68;margin-top:6px;line-height:1.45">Serves <b>' + esc(vn) + '</b> &middot; ' + esc(f[1])
+    + ' &nbsp;<a href="' + hrDir(r.h, r.a, f[0]) + '" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap">Drive &rarr;</a></div>'
+  + (hrVal(r.st) ? '<div style="font-size:12px;line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.18);opacity:.78">' + esc(r.st) + '</div>' : '')
+  + '</div>'; };
 const hotelRates = () =>
- '<p style="margin:12px 0 0;font-size:13px;line-height:1.55;opacity:.85"><b>We need 1,262 rooms on each peak night and hold none today.</b> The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms. <b>Ball is with</b> shows who owes the next move. The hotel name opens the property in Maps, where its own website and photos sit. <b>Drive</b> opens directions to the venue that hotel suits, so the real distance comes from Maps rather than from us.</p>'
- + HRATES.map(g => '<div style="margin-top:22px"><div style="font-weight:600;font-size:14px">' + g.n + '. ' + esc(g.t) + ' <span class="pill ' + g.c + '">' + g.r.length + '</span></div>'
-   + '<div style="font-size:12px;opacity:.6;margin-top:2px;margin-bottom:8px">' + esc(g.s) + '</div>'
-   + '<div class="tw"><table><thead><tr><th style="width:23%">Hotel</th><th style="width:17%">Suits</th><th class="n" style="white-space:nowrap">Rate</th><th class="n" style="white-space:nowrap">Rooms</th><th>Breakfast</th><th>Attrition</th><th style="white-space:nowrap">Cut-off</th><th>Owner</th><th style="white-space:nowrap">Ball</th></tr></thead><tbody>'
-   + g.r.map(r => { const f = hrFit(r.a), vn = HRVEN[f[0]][0];
-     return '<tr style="border-top:1px solid rgba(128,128,128,.22)">'
-     + '<td style="vertical-align:top"><a href="' + hrPlace(r.h, r.a) + '" target="_blank" rel="noopener" style="font-weight:600;text-decoration:none">' + esc(r.h) + '</a>'
-       + '<br><small style="opacity:.6">' + esc(r.a) + ' &middot; ' + esc(r.ch) + '</small></td>'
-     + '<td style="vertical-align:top;font-size:12.5px"><b>' + esc(vn) + '</b><br><small style="opacity:.6">' + esc(f[1]) + '</small>'
-       + '<br><a href="' + hrDir(r.h, r.a, f[0]) + '" target="_blank" rel="noopener" style="font-size:11.5px;text-decoration:none">Drive &rarr;</a></td>'
-     + '<td class="n" style="vertical-align:top;white-space:nowrap"><b>' + (r.rate ? hrMoney(r.rate) : '&mdash;') + '</b>' + (r.ai ? '<br><small style="opacity:.7">' + hrMoney(r.ai) + ' all in</small>' : '') + '</td>'
-     + '<td class="n" style="vertical-align:top;white-space:nowrap">' + (r.pk ? r.pk + (r.rn ? '<br><small style="opacity:.7">' + r.rn + ' nights</small>' : '') : '&mdash;') + '</td>'
-     + '<td class="sm" style="vertical-align:top">' + esc(r.bf || '') + '</td>'
-     + '<td class="sm" style="vertical-align:top">' + esc(r.at || '') + '</td>'
-     + '<td class="sm" style="vertical-align:top;white-space:nowrap">' + esc(r.cu || '') + '</td>'
-     + '<td class="sm" style="vertical-align:top">' + esc(r.o) + '</td>'
-     + '<td style="vertical-align:top">' + hrBall(r.b) + '</td></tr>'
-     + '<tr><td colspan="9" style="padding-top:0;font-size:12.5px;line-height:1.5;opacity:.72">' + esc(r.st) + '</td></tr>'; }).join('')
-   + '</tbody></table></div></div>').join('')
- + '<div style="margin-top:24px"><div style="font-weight:600;font-size:14px;margin-bottom:8px">What is dated</div><div class="tw"><table><tbody>'
+ '<p style="margin:12px 0 0;font-size:13px;line-height:1.55;opacity:.85"><b>We need 1,262 rooms on each peak night and hold none today.</b> The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms. The red edge and the <b>Us</b> tag mark the hotels waiting on us. A hotel name opens the property in Maps, where its own website and photos sit. <b>Drive</b> opens directions to the venue it serves, so the distance comes from Maps rather than from us.</p>'
+ + HRATES.map(g => '<div style="margin-top:24px"><div style="font-weight:600;font-size:14px">' + g.n + '. ' + esc(g.t) + ' <span class="pill ' + g.c + '">' + g.r.length + '</span></div>'
+   + '<div style="font-size:12px;opacity:.6;margin-top:2px;margin-bottom:10px">' + esc(g.s) + '</div>'
+   + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:10px;align-items:start">'
+   + g.r.map(hrCard).join('')
+   + '</div></div>').join('')
+ + '<div style="margin-top:28px"><div style="font-weight:600;font-size:14px;margin-bottom:8px">What is dated</div><div class="tw"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:9%"><col style="width:22%"><col style="width:69%"></colgroup><tbody>'
  + HRACT.map(a => '<tr><td style="white-space:nowrap;vertical-align:top"><b>' + esc(a[0]) + '</b></td><td class="sm" style="vertical-align:top;white-space:nowrap">' + esc(a[1]) + '</td><td class="sm" style="vertical-align:top">' + esc(a[2]) + '</td></tr>').join('')
  + '</tbody></table></div></div>'
  + '<p style="margin-top:16px;font-size:12.5px;line-height:1.5;opacity:.7">Rates are nightly before tax unless an all-in figure is shown. Taxes run 13 to 15.5 per cent by city, plus tourism district fees in Addison and Plano. Every agreement is issued to Jubilee Monuments Corporation and signed by Alnaseer Budwani. Venue addresses come from the Venues tab.</p>';const HWALK = [['decisionsThisWeek','Decisions this week'],['whereWeStand','Where we stand'],['need','What we need'],['theShortlist','The shortlist'],['corridorProblem','The corridor problem'],['commissionPosition','Our position on commission'],['dsBidSheet','Dallas Sports Commission bid sheet'],['deadEnds','Dead ends'],['openOnOurSide','Open on our side'],['threeChannels','How we are sourcing']];
