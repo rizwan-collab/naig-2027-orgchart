@@ -1,6 +1,22 @@
 {
   "briefs": [
     {
+      "date": "2026-12-24",
+      "label": "December 24, 2026",
+      "files": [
+        {
+          "type": "PDF",
+          "name": "NAIG Logistics Weekly Update",
+          "path": "./weekly-briefs/NAIG_Logistics_Weekly_Update_2026-12-24.pdf"
+        },
+        {
+          "type": "DOCX",
+          "name": "NAIG Logistics Weekly Update - Editable",
+          "path": "./weekly-briefs/NAIG_Logistics_Weekly_Update_2026-12-24_EDITABLE.docx"
+        }
+      ]
+    },
+    {
       "date": "2026-12-17",
       "label": "December 17, 2026",
       "files": [
