@@ -1007,11 +1007,14 @@ function budgetChart(cats, amt, scope){
  const tot = rows.reduce((a, r) => a + r.value, 0);
  return chWrap('Budget by category', money(tot) + (scope && scope !== 'all' ? ' · ' + esc(scope) : ''),
    chBars(rows), 'Computed categories move with the plan; manual ones are typed figures. Excluded categories are left out.'); }
+function hPhase(x){ const p = parseInt(x && x.phase, 10); if (p) return p; const m = /^(\d+)\./.exec(String((x && x.status) || '')); return m ? parseInt(m[1], 10) : 0; }
+function hSec(){ let n = 0, rooms = 0; arr(S.hotels).forEach(x => { if (x && (x.signed === true || x.signed === 'true')) { n++; rooms += (parseInt(String(x.blockSize || ''), 10) || 0); } }); return { n: n, rooms: rooms }; }
+function hOff(){ let n = 0, rooms = 0; arr(S.hotels).forEach(x => { const p = hPhase(x); if (p >= 1 && p <= 6) { n++; rooms += (parseInt(String(x.blockSize || ''), 10) || 0); } }); return { n: n, rooms: rooms }; }
 function hotelChart(h){
  if (!h) return '';
- const gap = Math.max(0, h.rooms - h.blocked);
- return chWrap('Hotel rooms: identified against needed', nf(h.blocked) + ' of ' + nf(h.rooms) + ' \u00b7 none secured',
-   chStack([{ label:'Identified, not secured', value:h.blocked, color:'var(--warn)' },
+ const _off = (typeof hOff === 'function') ? hOff().rooms : h.blocked; const gap = Math.max(0, h.rooms - _off);
+ return chWrap('Hotel rooms: offered against needed', nf(_off) + ' of ' + nf(h.rooms) + ' \u00b7 none signed yet',
+   chStack([{ label:'Offered, not signed', value:_off, color:'var(--warn)' },
             { label:'Still to source', value:gap, color:'var(--bad)' }], h.rooms),
    nf(h.guests) + ' travelling guests at ' + h.peoplePerRoom + ' per room. Nothing here is secured \u2014 the ' + nf(h.blocked) + ' rooms are identified in proposals, not signed, and ' + nf(gap) + ' more are not covered at all.'); }
 function mealDayChart(F){
@@ -1633,9 +1636,6 @@ const hotelWalk = () => { const w = (S.hotelsWalk && S.hotelsWalk.title) ? S.hot
  + '<div style="margin-top:26px;border-top:1px solid rgba(128,128,128,.25)"></div>'
  + HWALK.filter(pr => w[pr[0]]).concat(Object.keys(w).filter(kk => !['title','asOf','updated'].includes(kk) && !HWALK.some(pr => pr[0] === kk)).map(kk => [kk, kk.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())])).map(pr => '<div style="margin-top:14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.6">' + esc(pr[1]) + '</div><div style="white-space:pre-wrap;margin-top:4px;line-height:1.5">' + esc(unmask(w[pr[0]])) + '</div></div>').join('')
  + '</details>'; };
-const hPhase = x => { const p = parseInt(x && x.phase, 10); if (p) return p; const m = /^(\d+)\./.exec(String((x && x.status) || '')); return m ? parseInt(m[1], 10) : 0; };
-const hSec = () => { let n = 0, rooms = 0; arr(S.hotels).forEach(x => { if (x && (x.signed === true || x.signed === 'true')) { n++; rooms += (parseInt(String(x.blockSize || ''), 10) || 0); } }); return { n: n, rooms: rooms }; };
-const hOff = () => { let n = 0, rooms = 0; arr(S.hotels).forEach(x => { const p = hPhase(x); if (p >= 1 && p <= 6) { n++; rooms += (parseInt(String(x.blockSize || ''), 10) || 0); } }); return { n: n, rooms: rooms }; };
 RENDER.hotels = () => { const h = engine().hotels, { bar, groups } = filtered('hotels', HList(), HCFG);
  const k = (l, v, s, c) => '<div class="kpi ' + (c || '') + '"><span>' + l + '</span><b>' + v + '</b><small>' + s + '</small></div>';
  $('#view').innerHTML = (h ? '<div class="kpis">' + k('Guests', nf(h.guests), nf(h.travellingAthletes) + ' athletes + ' + nf(h.travellingVolunteers + h.travellingStaff + h.travellingSupport) + ' team') + k('Rooms needed', nf(h.rooms), h.peoplePerRoom + ' per room') + k('Rooms secured', nf(hSec().rooms), hSec().n + (hSec().n === 1 ? ' hotel signed' : ' hotels signed'), hSec().rooms > 0 ? 'good' : 'bad') + k('Rooms offered', nf(hOff().rooms), hOff().n + ' hotels with an offer on the table', hOff().rooms >= h.rooms ? 'good' : 'warn') + k('Local athletes', nf(h.localAthletes), 'no room needed') + '</div>' : '') + (h ? '<div class="chRow">' + hotelChart(h) + '</div>' : '') + bar
