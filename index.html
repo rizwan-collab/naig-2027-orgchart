@@ -1599,6 +1599,7 @@ const hrCard = r => { const f = hrFit(r.a), vn = HRVEN[f[0]][0];
       + ' &nbsp;<a href="' + hrJKdir(r.h, r.a) + '" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap">Route &rarr;</a></div>'; })()
   + (hrVal(r.st) ? '<div style="font-size:12px;line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.18);opacity:.78">' + esc(r.st) + '</div>' : '')
   + '</div>'; };
+try { window.HRATES = HRATES; window.HRACT = HRACT; window.HRJK = HRJK; } catch (e) {}
 const hotelRates = () =>
  '<p style="margin:12px 0 0;font-size:13px;line-height:1.55;opacity:.85"><b>We need 1,262 rooms on each peak night and hold none today.</b> The seven Farmers Branch corridor properties total about 285 rooms on peak, so the corridor alone cannot carry the event. Phases 1 to 3 together come to under 300 rooms. The red edge and the <b>Us</b> tag mark the hotels waiting on us. A hotel name opens the property in Maps, where its own website and photos sit. <b>Drive</b> opens directions to the venue it serves. Each card also shows the drive to the Carrollton JK, our command centre and volunteer hub, as real road miles and minutes with no traffic.</p>'
  + '<div style="margin:14px 0 2px;display:flex;gap:8px"><button type="button" class="btn sm" onclick="hrAll(true)">Expand all</button><button type="button" class="btn sm" onclick="hrAll(false)">Collapse all</button></div>'
