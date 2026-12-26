@@ -1591,7 +1591,7 @@ const hrJKdir = (n, a) => 'https://www.google.com/maps/dir/?api=1&origin=' + enc
 const hrPlace = (n, a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + a + ' TX');
 const hrDir = (n, a, vk) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + a + ' TX') + '&destination=' + encodeURIComponent(HRVEN[vk][1]);
 const hrVal = v => { const t = String(v == null ? '' : v).trim(); return (!t || /^(not stated|n\/a|tbc|tbd|—|-)$/i.test(t)) ? null : t; };
-const HRBAR = { Us: '#c0392b', Them: '#7a8699', Closed: '#9aa3ad' };
+const HRBAR = { Us: 'var(--bad)', Them: 'var(--mute)', Closed: 'var(--mute)' };
 const hrCard = r => { const f = hrFit(r.a), vn = HRVEN[f[0]][0];
   const facts = [];
   if (r.pk) facts.push('<b>' + r.pk + '</b> rooms' + (r.rn ? ' &middot; ' + r.rn + ' nights' : ''));
@@ -1627,7 +1627,7 @@ const hotelRates = () =>
      + '<span>' + g.n + '. ' + esc(g.t) + '</span>'
      + '<span class="pill ' + g.c + '">' + g.r.length + '</span></summary>'
    + '<div style="font-size:12px;opacity:.6;margin:6px 0 10px 17px">' + esc(g.s) + '</div>'
-   + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:10px;align-items:start">'
+   + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr));gap:10px;align-items:start">'
    + g.r.map(hrCard).join('')
    + '</div></details>').join('')
  + '<div style="margin-top:28px"><div style="font-weight:600;font-size:14px;margin-bottom:8px">What is dated</div><div class="tw"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:9%"><col style="width:22%"><col style="width:69%"></colgroup><tbody>'
