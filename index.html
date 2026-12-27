@@ -657,21 +657,34 @@ async function backgroundJobs(){
   if (E.ready && S.venues && E.venue) {
    const vhNow = new Date().toISOString();
    const vkey = n => String(n || '').toLowerCase().replace(/\s*\(.*$/, '').replace(/[^a-z0-9]/g, '');
+   /* one allocation venue, several hub records: split by sport */
+   const VSPLIT = { 'loos-coliseum-dance': { src:'Alfred J. Loos', re:/^Dance/i },
+                    'loos-1796563846948': { src:'Alfred J. Loos', re:/^Track/i } };
    const byK = {}; Object.keys(E.venue).forEach(n => { byK[vkey(n)] = n; });
    for (const [k, v] of Object.entries(S.venues)) {
     if (!v || v.archived) continue;
-    const src = (v.headcount && v.headcount.venue && byK[vkey(v.headcount.venue)]) || byK[vkey(v.name)];
-    if (!src) continue;
+    const sp = VSPLIT[k];
+    const src = sp ? sp.src : ((v.headcount && v.headcount.venue && byK[vkey(v.headcount.venue)]) || byK[vkey(v.name)]);
+    if (!src || !E.venue[src]) continue;
     const vp = E.venue[src], raw = (E.venueRaw && E.venueRaw[src]) || { slots:0, registrations:0 };
-    if (!vp) continue;
+    const allBy = (E.venueSport && E.venueSport[src]) || {};
+    let bySport = allBy, share = 1;
+    if (sp) {
+      bySport = {}; let part = 0, whole = 0;
+      Object.keys(allBy).forEach(n2 => { whole += allBy[n2]; if (sp.re.test(n2)) { bySport[n2] = allBy[n2]; part += allBy[n2]; } });
+      if (!part) continue;
+      share = whole ? part / whole : 0;
+    }
+    const sc = n2 => Math.round((n2 || 0) * share);
+    const ath = sp ? Object.keys(bySport).reduce((a, n2) => a + bySport[n2], 0) : vp.athletes;
+    const co = sc(vp.coaches), ch = sc(vp.chaperones), vo = sc(vp.volunteers), st2 = sc(vp.staff);
     const prev = v.headcount || {};
     const next = Object.assign({}, prev, {
       venue: src,
-      athletes: vp.athletes, coaches: vp.coaches, chaperones: vp.chaperones,
-      volunteers: vp.volunteers, staff: vp.staff,
-      bySport: (E.venueSport && E.venueSport[src]) || {},
-      slots: raw.slots, registrations: Math.round(raw.registrations),
-      onSite: vp.athletes + vp.coaches + vp.chaperones + vp.volunteers + vp.staff,
+      athletes: ath, coaches: co, chaperones: ch, volunteers: vo, staff: st2,
+      bySport: bySport,
+      slots: sc(raw.slots), registrations: Math.round((raw.registrations || 0) * share),
+      onSite: ath + co + ch + vo + st2,
       derivedFrom: 'naig2027/sportsPlan', derivedAt: vhNow });
     if (stab(next) !== stab(prev)) await update(R('venues/' + k), { headcount: next });
    }
