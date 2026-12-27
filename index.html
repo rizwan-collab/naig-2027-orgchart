@@ -595,7 +595,9 @@ function engine(){
  let blocked = 0; arr(S.hotels).forEach(h => { if (h.archived || /^(CLOSED|ON HOLD)/i.test(h.name || '') || /not available|declined|closed/i.test(h.status || '')) return; const ph = parseInt(h && h.phase, 10) || (function(){ const m = /^(\d+)\./.exec(String((h && h.status) || '')); return m ? parseInt(m[1], 10) : 0; })(); if (ph && (ph < 1 || ph > 6)) return; const n = parseInt(String(h.blockSize || ''), 10); if (n > 0) blocked += n; });
  const hotels = haveR ? { localAthletes:localA, travellingAthletes:travA, travellingVolunteers:tv, travellingStaff:ts, travellingSupport:tsup, guests:travA + tv + ts + tsup, athleteRooms:Math.ceil(travA / ppr), teamRooms:Math.ceil((tv + ts + tsup) / ppr), rooms:Math.ceil(travA / ppr) + Math.ceil((tv + ts + tsup) / ppr), blocked, peoplePerRoom:ppr, teamTravelPct:tp } : (H.hotels || null);
  const total = { events:rows.length, slots, registrations:reg, athletes, volunteers, staff, coaches, chaperones, minors, onSite:athletes + volunteers + staff + coaches + chaperones, rules };
- ENG.v = { total, athSport, athVenue, venue:VP, bySport, bySV, hotels, ready: rows.length > 0 };
+ const venueSport = {}; P.forEach(p => { const o = venueSport[p.v] = venueSport[p.v] || {}; o[p.s] = (o[p.s] || 0) + p.i; });
+ const venueRaw = {}; rows.forEach(r => { const v = r.venue || 'TBD', sl = num(r.slots), cp = num(r.cap); const o = venueRaw[v] = venueRaw[v] || { slots:0, registrations:0 }; o.slots += sl; o.registrations += sl * cp; });
+ ENG.v = { total, athSport, athVenue, venue:VP, venueSport, venueRaw, bySport, bySV, hotels, ready: rows.length > 0 };
  return ENG.v;
 }
 function venuePeople(name){ const E = engine(); if (E.venue[name]) return E.venue[name]; const k = key(name); let hit = null; Object.keys(E.venue).forEach(n => { const nk = key(n); if (!hit && nk && k && (k.indexOf(nk) >= 0 || nk.indexOf(k) >= 0)) hit = E.venue[n]; }); return hit; }
@@ -651,6 +653,28 @@ async function backgroundJobs(){
      'food/assumptions/activeBasis':'slots', 'food/assumptions/volunteers':f.volunteers, 'food/assumptions/staff':f.staff }); }
    lastPub = sig; }
   // 2. hotel model
+  /* venue headcounts: derived from the live allocation, so they cannot drift when a sport moves */
+  if (E.ready && S.venues && E.venue) {
+   const vkey = n => String(n || '').toLowerCase().replace(/\s*\(.*$/, '').replace(/[^a-z0-9]/g, '');
+   const byK = {}; Object.keys(E.venue).forEach(n => { byK[vkey(n)] = n; });
+   for (const [k, v] of Object.entries(S.venues)) {
+    if (!v || v.archived) continue;
+    const src = (v.headcount && v.headcount.venue && byK[vkey(v.headcount.venue)]) || byK[vkey(v.name)];
+    if (!src) continue;
+    const vp = E.venue[src], raw = (E.venueRaw && E.venueRaw[src]) || { slots:0, registrations:0 };
+    if (!vp) continue;
+    const prev = v.headcount || {};
+    const next = Object.assign({}, prev, {
+      venue: src,
+      athletes: vp.athletes, coaches: vp.coaches, chaperones: vp.chaperones,
+      volunteers: vp.volunteers, staff: vp.staff,
+      bySport: (E.venueSport && E.venueSport[src]) || {},
+      slots: raw.slots, registrations: Math.round(raw.registrations),
+      onSite: vp.athletes + vp.coaches + vp.chaperones + vp.volunteers + vp.staff,
+      derivedFrom: 'naig2027/sportsPlan', derivedAt: now });
+    if (stab(next) !== stab(prev)) await update(R('venues/' + k), { headcount: next });
+   }
+  }
   if (E.hotels && S.loaded.has('slotRegions')) { const hs = stab(E.hotels); if (hs !== lastHot && stab(H.hotels) !== hs) await update(R('headcount'), { hotels:E.hotels, teamTravelPct:E.hotels.teamTravelPct, peoplePerRoom:E.hotels.peoplePerRoom }); lastHot = hs; }
   // 3. public venue list for the Sports form (name, status, sports only)
   if (S.loaded.has('venues')) { const out = {}; Object.entries(S.venues).forEach(([k,v]) => { if (!v || v.archived) return; const nm = String(v.name || '').trim(); if (!nm) return; out[k] = { name:nm, status:String(v.status || ''), sports:String(v.sports || ''), recordType:String(v.recordType || 'site') }; });
