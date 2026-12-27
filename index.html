@@ -655,6 +655,7 @@ async function backgroundJobs(){
   // 2. hotel model
   /* venue headcounts: derived from the live allocation, so they cannot drift when a sport moves */
   if (E.ready && S.venues && E.venue) {
+   const vhNow = new Date().toISOString();
    const vkey = n => String(n || '').toLowerCase().replace(/\s*\(.*$/, '').replace(/[^a-z0-9]/g, '');
    const byK = {}; Object.keys(E.venue).forEach(n => { byK[vkey(n)] = n; });
    for (const [k, v] of Object.entries(S.venues)) {
@@ -671,7 +672,7 @@ async function backgroundJobs(){
       bySport: (E.venueSport && E.venueSport[src]) || {},
       slots: raw.slots, registrations: Math.round(raw.registrations),
       onSite: vp.athletes + vp.coaches + vp.chaperones + vp.volunteers + vp.staff,
-      derivedFrom: 'naig2027/sportsPlan', derivedAt: now });
+      derivedFrom: 'naig2027/sportsPlan', derivedAt: vhNow });
     if (stab(next) !== stab(prev)) await update(R('venues/' + k), { headcount: next });
    }
   }
