@@ -2948,7 +2948,7 @@ RENDER.sitemgmt = () => {
    + '<div class="smLeads">' + leads.map(L => roleBox(L)).join('') + '</div></div></details>'; };
  const grp = g => '<details class="smGrp" open><summary><b>Site Manager \u2014 ' + esc(g.sm) + '</b><span class="smCount">' + g.venues.length + (g.venues.length === 1 ? ' venue' : ' venues') + '</span></summary><div class="smGrpBody">' + g.venues.map(venue).join('') + '</div></details>';
  const nVen = SM_GROUPS.reduce((a,g) => a + g.venues.length, 0);
- return '<div class="card"><p class="sm" style="margin:0 0 12px">Site Management runs parallel to Logistics. Three Site Managers report to the Games lead. Roles only, no names assigned. Click any role to see what it owns.</p>'
+ $('#view').innerHTML = '<div class="card"><p class="sm" style="margin:0 0 12px">Site Management runs parallel to Logistics. Three Site Managers report to the Games lead. Roles only, no names assigned. Click any role to see what it owns.</p>'
   + '<div class="smStats"><div><b>' + SM_GROUPS.length + '</b><span>Site Managers</span></div><div><b>' + nVen + '</b><span>Venue spaces</span></div><div><b>' + SM_LEADS.length + '</b><span>Leads per venue</span></div></div>'
   + '<div class="smBar"><button class="btn sm" type="button" data-smx="1">Expand all</button> <button class="btn sm" type="button" data-smc="1">Collapse all</button></div>'
   + '<div id="smTree">' + SM_GROUPS.map(grp).join('') + '</div></div>'
