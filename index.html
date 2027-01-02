@@ -1198,7 +1198,15 @@ RENDER.home = () => {
     const vt = String(v.name || '').toLowerCase().replace(/[()]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean); return toks.length && vt.length && toks.every(t => vt.indexOf(t) >= 0); });
    return hit ? num(hit.rentalFeeAmount) : 0; };
   const liveV = [...new Set(CMLines().map(l => l.site))].filter(Boolean).map(s => ({ name:s, amount:siteFee(s) }));
-  const venAuto = liveV.reduce((a,x) => a + x.amount, 0);
+  const venFees = liveV.reduce((a,x) => a + x.amount, 0);
+   /* Venues category must equal the venue cost grid the page already shows.
+      The old path summed rentalFeeAmount over venue records, but no venue carries
+      that field, so the category resolved to $0 and every venue cost fell out of
+      the budget total. Fixed 2 Jan 2027: use the same lineCostM sum as the grid,
+      falling back to the per-venue fees if any are ever populated. */
+   const venGrid = (() => { try { const rr = scRates();
+     return CMLines().reduce((a,l) => a + num(lineCostM(l, rr[l._id])), 0); } catch(e) { return 0; } })();
+   const venAuto = venGrid || venFees;
   const amt = (k, c) => k === 'food' && c.mode === 'auto' ? fc7.total : (k === 'venues' && c.mode === 'auto') ? venAuto : num(c.amount);
   const inc = cats.filter(([k,c]) => c.mode !== 'excluded'), total = inc.reduce((a,[k,c]) => a + amt(k, c), 0);
   return { total, inc, scope }; })();
@@ -1857,7 +1865,15 @@ RENDER.budget = () => { $('#topR').innerHTML = lockBtn();
     const vt = String(v.name || '').toLowerCase().replace(/[()]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean); return toks.length && vt.length && toks.every(t => vt.indexOf(t) >= 0); });
    return hit ? num(hit.rentalFeeAmount) : 0; };
  const liveV = [...new Set(CMLines().map(l => l.site))].filter(Boolean).map(s => ({ name:s, amount:siteFee(s) }));
- const venAuto = liveV.reduce((a,x) => a + x.amount, 0);
+ const venFees = liveV.reduce((a,x) => a + x.amount, 0);
+   /* Venues category must equal the venue cost grid the page already shows.
+      The old path summed rentalFeeAmount over venue records, but no venue carries
+      that field, so the category resolved to $0 and every venue cost fell out of
+      the budget total. Fixed 2 Jan 2027: use the same lineCostM sum as the grid,
+      falling back to the per-venue fees if any are ever populated. */
+   const venGrid = (() => { try { const rr = scRates();
+     return CMLines().reduce((a,l) => a + num(lineCostM(l, rr[l._id])), 0); } catch(e) { return 0; } })();
+   const venAuto = venGrid || venFees;
  const amt = (k, c) => k === 'food' && c.mode === 'auto' ? fc.total : (k === 'venues' && c.mode === 'auto') ? venAuto : num(c.amount);
  const inc = cats.filter(([k,c]) => c.mode !== 'excluded'), total = inc.reduce((a,[k,c]) => a + amt(k, c), 0);
  const lines = CMLines(), rates = scRates(), vrows = lines.map(l => ({ l, r:rates[l._id], cost:lineCostM(l, rates[l._id]) })), vtot = vrows.reduce((a,x) => a + num(x.cost), 0);
