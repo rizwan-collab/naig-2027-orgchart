@@ -824,6 +824,7 @@ const PAGES = [
  { k:'home', label:'Today', tab:'dashboard', title:'Today', sub:() => daysTo() },
  { k:'tasks', label:'My work', tab:'tasks', title:'Tasks', sub:() => 'Every task, with filters. Done and cancelled items are hidden unless you turn them on.', badge:() => { const n = taskList().filter(t => ['overdue','blocked'].includes(bucket(t))).length; return n ? [n,'bad'] : null; } },
  { id:'pmo', label:'PMO weekly sync', tab:'tasks', tiers:['admin','core','lead'], href:'pmo.html' },   // link-only entry: no k, so the router never tries to render it
+ { k:'analytics', label:'Analytics', tab:'dashboard', title:'Analytics', sub:() => 'Live readiness across tasks, venues, hotels and headcount. Filter by vertical or owner.' },
  { g:'The games' },
  { k:'venues', label:'Venues', tab:'venues', title:'Venues', sub:() => 'Active venues by stage, with the people split at each one.', badge:() => [arr(S.venues).filter(v => !v.archived && v.name).length] },
  { k:'vdir', parent:'venues', label:'Contacts', tab:'venues', title:'Venue directory', sub:() => 'Who is who at each venue: Site Management coordinates, then every lead and outside stakeholder.' },
@@ -3036,6 +3037,227 @@ function vdCard(v, ed){ const roles = vdRoles(v), site = roles.filter(r => r.grp
   + ext.map(c => '<tr' + (ed ? ' class="cl" data-vdc="' + esc(v._id) + '|' + esc(c._id) + '"' : '') + '><td><b>' + esc(c.role || 'Contact') + '</b>' + (c.org ? '<div class="sm">' + esc(c.org) + '</div>' : '') + '</td><td><b>' + esc(c.name || '') + '</b><div class="sm">' + (c.phone ? '<a href="tel:' + esc(String(c.phone).replace(/[^\d+]/g, '')) + '">' + esc(c.phone) + '</a>' : '') + (c.phone && c.email ? ' · ' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '') + '</div></td></tr>').join('')
   + (fac.length || ext.length ? '' : '<tr><td colspan="2" class="sm">No facility contact on file yet.</td></tr>') + '</tbody></table></div>'
   + (ed ? '<div class="vdAct"><button class="btn" type="button" data-vdadd="' + esc(v._id) + '">Add stakeholder</button> <button class="btn" type="button" data-vdrole="' + esc(v._id) + '">Add role</button></div>' : '') + '</div>'; }
+
+/* == Analytics == */
+const AN = { vert:'', owner:'' };
+const AN_GATES = [
+ ['T-60','2027-01-24','Every sport has a contracted venue. Every budget line has a sourced cost.'],
+ ['T-45','2027-02-08','Transportation, rentals and signage contracted. Volunteer roles defined.'],
+ ['T-30','2027-02-23','Headcounts locked with vendors. Run sheets drafted. Medical and weather plans written.'],
+ ['T-14','2027-03-11','Run sheets final. Volunteers assigned and briefed. Vendor arrival times confirmed.'],
+ ['T-7','2027-03-18','Walk-throughs done. Contact sheet issued. Backups confirmed.'],
+ ['T-1','2027-03-24','Setup checked at each site. Go or no-go called.']
+];
+const anVert = t => String(t.vertical || t.department || t.scopeArea || 'Other').trim() || 'Other';
+const anOwner = t => String(t.owner || '').trim() || 'Unassigned';
+const anDaysTo = iso => Math.round((Date.parse(iso + 'T00:00:00') - Date.parse(today() + 'T00:00:00')) / 86400000);
+const anMoneyOK = () => !!(S.perms && ((S.perms.tabs && S.perms.tabs.indexOf('budget') >= 0)
+  || S.perms.tier === 'admin' || S.perms.tier === 'core'));
+const anMoney = n => '$' + Math.round(Number(n) || 0).toLocaleString();
+const anPct = (n, d) => d > 0 ? Math.round(n * 100 / d) : 0;
+
+function anBar(segs, total){
+ if (!total) return '<div class="anbar"><i style="width:100%;background:#2a3550"></i></div>';
+ return '<div class="anbar">' + segs.filter(s => s[0] > 0).map(s =>
+  '<i style="width:' + (s[0] * 100 / total) + '%;background:' + s[1] + '" title="' + esc(s[2] + ': ' + s[0]) + '"></i>').join('') + '</div>';
+}
+
+function anTile(val, label, tone, note){
+ return '<div class="antile ' + (tone || '') + '"><div class="anv">' + esc(String(val)) + '</div>'
+  + '<div class="anl">' + esc(label) + '</div>'
+  + (note ? '<div class="ann">' + esc(note) + '</div>' : '') + '</div>';
+}
+
+RENDER.analytics = () => {
+ const all = taskList().filter(t => { const b = bucket(t); return b !== 'done' && b !== 'cancelled'; });
+ const verts = [...new Set(all.map(anVert))].sort();
+ const owners = [...new Set(all.map(anOwner))].sort();
+ if (AN.vert && verts.indexOf(AN.vert) < 0) AN.vert = '';
+ if (AN.owner && owners.indexOf(AN.owner) < 0) AN.owner = '';
+ const T = all.filter(t => (!AN.vert || anVert(t) === AN.vert) && (!AN.owner || anOwner(t) === AN.owner));
+
+ const cnt = b => T.filter(t => bucket(t) === b).length;
+ const late = cnt('overdue') + cnt('blocked');
+
+ /* headcount */
+ const hc = S.headcount || {};
+ const ath = Number(hc.athletes || hc.athletesOverride || 0);
+ const onSite = ath + Number(hc.coaches || 0) + Number(hc.chaperones || 0)
+  + Number(hc.volunteers || 0) + Number(hc.refs || 0);
+
+ /* venues */
+ const vs = arr(S.venues).filter(v => v.name && !v.archived);
+ const vSec = vs.filter(v => /confirm|signed|secured|booked/i.test(String(v.status || ''))).length;
+
+ /* hotels */
+ const hs = arr(S.hotels).filter(h => h.name);
+ const rooms = hs.reduce((a, h) => a + (Number(h.blockSize) || 0), 0);
+ const roomsAgreed = hs.filter(h => Number(h.phase) > 0 && Number(h.phase) <= 3)
+  .reduce((a, h) => a + (Number(h.blockSize) || 0), 0);
+
+ /* by vertical */
+ const byV = {};
+ T.forEach(t => { const v = anVert(t), b = bucket(t);
+  (byV[v] = byV[v] || { blocked:0, overdue:0, week:0, later:0, nodate:0, onhold:0, n:0 });
+  if (byV[v][b] !== undefined) byV[v][b]++; byV[v].n++; });
+ const vRows = Object.keys(byV).sort((a, b) =>
+  (byV[b].overdue + byV[b].blocked) - (byV[a].overdue + byV[a].blocked) || byV[b].n - byV[a].n);
+
+ /* by owner */
+ const byO = {};
+ T.forEach(t => { const o = anOwner(t), b = bucket(t);
+  (byO[o] = byO[o] || { late:0, n:0 });
+  if (b === 'overdue' || b === 'blocked') byO[o].late++; byO[o].n++; });
+ const oRows = Object.keys(byO).sort((a, b) => byO[b].late - byO[a].late || byO[b].n - byO[a].n).slice(0, 10);
+
+ /* hotel phases */
+ const PH = ['', 'Agreed, awaiting signature', 'Letter of intent issued', 'Contract drafted, not signed',
+  'Proposal received', 'In conversation, no terms', 'Bid via Dallas Sports Commission',
+  'Prospecting', 'Chasing', 'Ruled out on price', 'Closed'];
+ const byP = {};
+ hs.forEach(h => { const p = Number(h.phase) || 0; if (!p) return;
+  (byP[p] = byP[p] || { n:0, rooms:0 }); byP[p].n++; byP[p].rooms += Number(h.blockSize) || 0; });
+ const pKeys = Object.keys(byP).map(Number).sort((a, b) => a - b);
+ const pMax = Math.max(1, ...pKeys.map(p => byP[p].rooms));
+
+ const sel = (id, cur, opts, lbl) =>
+  '<label class="ansel"><span>' + esc(lbl) + '</span><select id="' + id + '">'
+  + '<option value="">All</option>'
+  + opts.map(o => '<option value="' + esc(o) + '"' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>').join('')
+  + '</select></label>';
+
+ let h = '<div class="card">';
+ h += '<div class="anfilt">' + sel('anV', AN.vert, verts, 'Vertical') + sel('anO', AN.owner, owners, 'Owner')
+   + '<span class="anclr" id="anClear">Clear</span>'
+   + '<span class="ansum">' + T.length + ' of ' + all.length + ' open tasks</span></div>';
+
+ h += '<div class="antiles">'
+  + anTile(Math.max(0, anDaysTo('2027-03-25')), 'Days to the Games', '', 'Thu 25 March 2027')
+  + anTile(late, 'Overdue or blocked', late > 0 ? 'bad' : 'good', anPct(late, T.length) + '% of open')
+  + anTile(cnt('week'), 'Due in 7 days', cnt('week') > 0 ? 'warn' : '', '')
+  + anTile(T.length, 'Open tasks', '', (all.length - T.length) + ' filtered out')
+  + anTile(ath.toLocaleString(), 'Athletes', '', onSite ? onSite.toLocaleString() + ' on site' : '')
+  + anTile(vSec + ' of ' + vs.length, 'Venues secured', vSec < vs.length ? 'warn' : 'good', '')
+  + anTile(roomsAgreed.toLocaleString(), 'Rooms agreed', '', rooms ? 'of ' + rooms.toLocaleString() + ' in play' : '')
+  + (anMoneyOK() ? anTile(anMoney(Object.values(((S.budget||{}).categories)||{})
+      .filter(c => c && c.mode !== 'excluded').reduce((a,c) => a + (Number(c.amount)||0), 0)),
+      'Budget', '', 'across ' + Object.keys(((S.budget||{}).categories)||{}).length + ' categories') : '')
+  + '</div>';
+
+ h += '<h3 class="anh">Task health by vertical</h3>';
+ h += '<div class="anleg">' + [['#c2410c','Blocked'],['#b91c1c','Overdue'],['#b45309','Due in 7 days'],
+   ['#1d4ed8','Later'],['#3f4a63','No date'],['#2a3550','On hold']]
+   .map(c => '<span><i style="background:' + c[0] + '"></i>' + esc(c[1]) + '</span>').join('') + '</div>';
+ h += '<div class="antab">' + (vRows.length ? vRows.map(v => {
+  const r = byV[v];
+  return '<div class="anrow"><div class="ank">' + esc(v) + '</div>'
+   + '<div class="anc">' + anBar([[r.blocked, '#c2410c', 'Blocked'], [r.overdue, '#b91c1c', 'Overdue'],
+     [r.week, '#b45309', 'Due in 7 days'], [r.later, '#1d4ed8', 'Later'],
+     [r.nodate, '#3f4a63', 'No date'], [r.onhold, '#2a3550', 'On hold']], r.n) + '</div>'
+   + '<div class="ann2">' + (r.overdue + r.blocked) + ' late of ' + r.n + '</div></div>';
+ }).join('') : '<div class="empty">No open tasks match.</div>') + '</div>';
+
+ h += '<h3 class="anh">Who is carrying the load</h3>';
+ const oMax = Math.max(1, ...oRows.map(o => byO[o].n));
+ h += '<div class="antab">' + (oRows.length ? oRows.map(o => {
+  const r = byO[o];
+  return '<div class="anrow"><div class="ank">' + esc(o) + '</div>'
+   + '<div class="anc">' + anBar([[r.late, '#b91c1c', 'Late'], [r.n - r.late, '#1d4ed8', 'On track']], oMax) + '</div>'
+   + '<div class="ann2">' + r.n + (r.late ? ', ' + r.late + ' late' : '') + '</div></div>';
+ }).join('') : '<div class="empty">No owners match.</div>') + '</div>';
+
+ h += '<h3 class="anh">Hotel pipeline</h3>';
+ h += '<div class="antab">' + (pKeys.length ? pKeys.map(p => {
+  const r = byP[p], tone = p <= 3 ? '#15803d' : (p <= 6 ? '#1d4ed8' : (p <= 8 ? '#b45309' : '#3f4a63'));
+  return '<div class="anrow"><div class="ank">' + esc(p + ' ' + (PH[p] || '')) + '</div>'
+   + '<div class="anc">' + (r.rooms ? anBar([[r.rooms, tone, 'Rooms']], pMax)
+     : '<div class="anbar"><i style="width:2px;background:' + tone + '"></i></div>') + '</div>'
+   + '<div class="ann2">' + r.rooms.toLocaleString() + ' rooms, ' + r.n + ' hotel' + (r.n === 1 ? '' : 's') + '</div></div>';
+ }).join('') : '<div class="empty">No hotels with a phase set.</div>') + '</div>';
+
+ /* money, gated to the same permission as the Budget tab */
+ if (anMoneyOK()) {
+  const cats = (S.budget || {}).categories || {};
+  const cRows = Object.keys(cats).map(k => ({ k:k, c:cats[k] }))
+   .filter(r => r.c && r.c.mode !== 'excluded' && Number(r.c.amount) > 0)
+   .sort((a, b) => Number(b.c.amount) - Number(a.c.amount));
+  const cTot = cRows.reduce((a, r) => a + Number(r.c.amount), 0);
+  const cMax = Math.max(1, ...cRows.map(r => Number(r.c.amount)));
+  const owed = vs.filter(v => Number(v.amountDue) > Number(v.amountPaid || 0))
+   .map(v => ({ n:v.name, d:Number(v.amountDue), p:Number(v.amountPaid || 0) }));
+  const owedTot = owed.reduce((a, v) => a + (v.d - v.p), 0);
+
+  h += '<h3 class="anh">Budget by category</h3>';
+  h += '<div class="antab">' + (cRows.length ? cRows.map(r => {
+   const amt = Number(r.c.amount), auto = r.c.mode === 'auto';
+   return '<div class="anrow"><div class="ank">' + esc(r.c.label || r.k)
+    + (auto ? ' <span class="anpill">auto</span>' : '') + '</div>'
+    + '<div class="anc">' + anBar([[amt, auto ? '#1d4ed8' : '#6d28d9', 'Amount']], cMax) + '</div>'
+    + '<div class="ann2">' + anMoney(amt) + ' \u00b7 ' + anPct(amt, cTot) + '%</div></div>';
+  }).join('') : '<div class="empty">No budget categories set.</div>')
+   + '<div class="anrow antot"><div class="ank">Total</div><div class="anc"></div>'
+   + '<div class="ann2">' + anMoney(cTot) + '</div></div></div>';
+
+  h += '<h3 class="anh">Owed and unpaid</h3>';
+  h += '<div class="antab">' + (owed.length ? owed.map(v =>
+   '<div class="anrow"><div class="ank">' + esc(v.n) + '</div>'
+   + '<div class="anc">' + anBar([[v.p, '#15803d', 'Paid'], [v.d - v.p, '#b91c1c', 'Outstanding']], v.d) + '</div>'
+   + '<div class="ann2 bad">' + anMoney(v.d - v.p) + ' outstanding</div></div>').join('')
+   + '<div class="anrow antot"><div class="ank">Total outstanding</div><div class="anc"></div>'
+   + '<div class="ann2 bad">' + anMoney(owedTot) + '</div></div>'
+   : '<div class="empty">Nothing recorded as owed. Only venues carrying an amount due and an amount paid appear here.</div>')
+   + '</div>';
+ }
+
+ h += '<h3 class="anh">Countdown gates</h3>';
+ h += '<div class="antab">' + AN_GATES.map(g => {
+  const d = anDaysTo(g[1]), passed = d < 0;
+  return '<div class="anrow"><div class="ank">' + esc(g[0]) + ' \u00b7 ' + esc(fmtD(g[1])) + '</div>'
+   + '<div class="anc anw">' + esc(g[2]) + '</div>'
+   + '<div class="ann2 ' + (passed ? 'bad' : (d <= 14 ? 'warn' : '')) + '">'
+   + (passed ? 'passed ' + Math.abs(d) + 'd ago' : 'in ' + d + 'd') + '</div></div>';
+ }).join('') + '</div>';
+
+ h += '<div class="ansrc">Reads live from the hub. Tasks marked done or cancelled are excluded throughout.</div>';
+ h += '</div>';
+
+ h += '<style>'
+  + '.anfilt{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}'
+  + '.ansel{display:flex;gap:6px;align-items:center;font-size:12px;opacity:.85}'
+  + '.ansel select{background:#141c2e;color:inherit;border:1px solid #2a3550;border-radius:6px;padding:4px 8px;font:inherit;font-size:12px}'
+  + '.anclr{font-size:12px;opacity:.6;cursor:pointer;text-decoration:underline}'
+  + '.ansum{margin-left:auto;font-size:12px;opacity:.6}'
+  + '.antiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;margin-bottom:6px}'
+  + '.antile{background:#141c2e;border:1px solid #2a3550;border-radius:10px;padding:12px 13px}'
+  + '.antile.bad{border-color:#7f1d1d}.antile.warn{border-color:#92400e}.antile.good{border-color:#166534}'
+  + '.anv{font-size:23px;font-weight:650;letter-spacing:-.4px}'
+  + '.anl{font-size:11.5px;opacity:.75;margin-top:3px}'
+  + '.ann{font-size:10.5px;opacity:.5;margin-top:3px}'
+  + '.anh{font-size:13px;font-weight:600;margin:20px 0 9px;opacity:.9}'
+  + '.anleg{display:flex;gap:14px;flex-wrap:wrap;font-size:10.5px;opacity:.6;margin:-3px 0 10px}'
+  + '.anleg span{display:flex;gap:5px;align-items:center}'
+  + '.anleg i{width:9px;height:9px;border-radius:2px;display:block}'
+  + '.antab{display:flex;flex-direction:column;gap:7px}'
+  + '.anrow{display:grid;grid-template-columns:minmax(120px,1.5fr) minmax(90px,3fr) minmax(90px,auto);gap:12px;align-items:center}'
+  + '.ank{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+  + '.anbar{display:flex;height:15px;border-radius:4px;overflow:hidden;background:#101728}'
+  + '.anbar i{display:block;height:100%}'
+  + '.anc.anw{font-size:11px;opacity:.6;white-space:normal;line-height:1.35}'
+  + '.ann2{font-size:11px;opacity:.65;text-align:right;white-space:nowrap}'
+  + '.ann2.bad{color:#f87171;opacity:1}.ann2.warn{color:#fbbf24;opacity:1}'
+  + '.anpill{font-size:9.5px;opacity:.55;border:1px solid #2a3550;border-radius:4px;padding:0 4px;vertical-align:1px}'
+  + '.antot{border-top:1px solid #223049;padding-top:7px;margin-top:2px;font-weight:600}'
+  + '.ansrc{font-size:10.5px;opacity:.4;margin-top:18px}'
+  + '@media(max-width:720px){.anrow{grid-template-columns:1fr;gap:4px}.ann2{text-align:left}}'
+  + '</style>';
+
+ $('#view').innerHTML = h;
+ const sv = $('#anV'), so = $('#anO'), sc = $('#anClear');
+ if (sv) sv.addEventListener('change', e => { AN.vert = e.target.value; RENDER.analytics(); });
+ if (so) so.addEventListener('change', e => { AN.owner = e.target.value; RENDER.analytics(); });
+ if (sc) sc.addEventListener('click', () => { AN.vert = ''; AN.owner = ''; RENDER.analytics(); });
+};
+
 RENDER.vdir = () => {
  const vs = vdVenues(), ed = canEdit(), q = new URLSearchParams(location.search); let pick = q.get('venue') || ''; try { if (!pick) pick = localStorage.getItem('naigVdir') || ''; } catch(e) {}
  if (pick && !vs.some(v => v._id === pick)) pick = '';
